@@ -1,5 +1,7 @@
 # Tower Art Prompts
 
+> Historical. The game now draws all of its art in the dark comic style with the generators in `art/src`; see [comic-style.md](../comic-style.md).
+
 70 prompts: 10 towers x 7 visual states (L1, L2, L3, then Branch A L4/L5 and Branch B L4/L5).
 
 ## How to use

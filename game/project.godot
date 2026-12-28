@@ -13,11 +13,16 @@ config_version=5
 config/name="Bastion Lanes"
 run/main_scene="res://scenes/menu.tscn"
 config/features=PackedStringArray("4.4", "Mobile")
-config/icon="res://icon.svg"
+config/quit_on_go_back=false
+config/icon="res://art/ui/icon.png"
+boot_splash/bg_color=Color(0.043, 0.039, 0.055, 1)
+boot_splash/image="res://art/ui/splash.png"
+boot_splash/fullsize=true
 
 [autoload]
 
 Data="*res://scripts/data.gd"
+Comic="*res://scripts/comic.gd"
 
 [display]
 
@@ -27,7 +32,17 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=0
 
+[importer_defaults]
+
+texture={
+"compress/lossy_quality": 0.9,
+"compress/mode": 1,
+"mipmaps/generate": true
+}
+
 [rendering]
 
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
+textures/canvas_textures/default_texture_filter=2
+environment/defaults/default_clear_color=Color(0.043, 0.039, 0.055, 1)

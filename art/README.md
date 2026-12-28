@@ -1,12 +1,25 @@
-# Tower art
+# Art
 
-Hand-authored vector sprites that follow `docs/art/tower-prompts.md` (style prefix + level progression rules).
+Every picture in the game is drawn by code in one style, the grim inked comic described in
+[docs/comic-style.md](../docs/comic-style.md). `src/ink.py` is the drawing kit: it turns simple shapes into SVG with black
+outlines, solid shadows and hatching, renders them with headless Chromium and roughens the result (wobbling lines, paper grain).
 
-- `towers/<id>/svg/tower_<id>_<state>.svg` — source vectors, scale to any size.
-- `towers/<id>/png/tower_<id>_<state>.png` — 512x512, transparent background.
-- `previews/<id>_sheet.png` — review sheet (row 1: L1-L3, row 2: branch A L4/L5, row 3: branch B L4/L5).
-- `src/` — generator. Rebuild with:
-  `cd src && PLAYWRIGHT_MODULE=$NODE_PATH/playwright python3 build.py bolt`
+| Generator | Draws | Into `game/art/` |
+|---|---|---|
+| `build_towers.py [id ...]` with `towers/<id>.py` | 11 towers x 7 states, split into moving layers, plus menu icons | `towers/<id>/` |
+| `build_monsters.py [id ...]` with `monsters/<id>.py` | 23 rigged monsters and bosses, plus boss portraits | `monsters/`, `portraits/` |
+| `maps.py [level ...]` with `props_w1.py` to `props_w5.py` | the battlefield of each level from its JSON, plus menu thumbnails | `maps/` |
+| `fx_sheets.py [name ...]` | explosions, mushroom cloud, splashes, puddles, decals (hand-timed frame sheets) | `fx/` |
+| `ui_art.py [group ...]` | icons, panels, KA-BOOM lettering, logo, launcher icon, projectiles | `ui/`, `words/`, `shots/` |
 
-Conventions: 3/4 top-down view, light from top-left, outline `#1c1724`, shared stone pad (`common.pad()`),
-pivot at (256, 372). Turret heads aim 35° clockwise from up; `build(state, with_pad=False)` drops the pad.
+Build (needs Python with Pillow and numpy, Node with Playwright):
+
+```
+cd art/src && export PLAYWRIGHT_MODULE=$NODE_PATH/playwright
+python3 build_towers.py bolt
+python3 maps.py 1 2 3
+```
+
+After `game/tools/gen_levels.py` changes a road or a pad, bake that level's map again. Then run `godot --headless --import` in `game/`.
+
+The lettering font is Bangers (SIL Open Font License, `game/art/fonts/`).

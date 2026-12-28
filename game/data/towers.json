@@ -1,19 +1,19 @@
 {
   "bolt": {
-    "name": "Bolt Turret", "unlock": 1, "kind": "projectile", "damage_type": "physical",
+    "name": "Bolt Turret", "desc": "Fast crossbow. Hits ground and air.", "unlock": 1, "kind": "projectile", "damage_type": "physical",
     "hits_air": true, "color": "#ffd21f", "projectile_speed": 650, "style": "bolt",
     "states": {
       "1":  {"label": "Bolt Turret", "cost": 100, "damage": 12, "rate": 1.8, "range": 150},
       "2":  {"label": "Bolt Turret II", "cost": 75, "damage": 17, "rate": 1.9, "range": 155},
       "3":  {"label": "Bolt Turret III", "cost": 100, "damage": 25, "rate": 2.0, "range": 170},
-      "4a": {"label": "Gatling", "branch": "Gatling", "desc": "Very fast fire", "cost": 160, "damage": 15, "rate": 6.0, "range": 170},
-      "5a": {"label": "Gatling Fortress", "cost": 250, "damage": 22, "rate": 8.5, "range": 190},
+      "4a": {"label": "Gatling", "style": "bullet", "branch": "Gatling", "desc": "Very fast fire", "cost": 160, "damage": 15, "rate": 6.0, "range": 170},
+      "5a": {"label": "Gatling Fortress", "style": "bullet", "cost": 250, "damage": 22, "rate": 8.5, "range": 190},
       "4b": {"label": "Piercer", "branch": "Piercer", "desc": "Bolts pierce 4 enemies", "cost": 160, "damage": 55, "rate": 1.4, "range": 210, "pierce": 4, "projectile_speed": 950},
       "5b": {"label": "Piercer Rail", "cost": 250, "damage": 90, "rate": 1.6, "range": 240, "pierce": 6, "projectile_speed": 1100}
     }
   },
   "cannon": {
-    "name": "Cannon", "unlock": 1, "kind": "projectile", "damage_type": "physical",
+    "name": "Cannon", "desc": "Slow shells that blow up a crowd.", "unlock": 1, "kind": "projectile", "damage_type": "physical",
     "hits_air": false, "color": "#ff7a1f", "projectile_speed": 380, "style": "shell",
     "states": {
       "1":  {"label": "Cannon", "cost": 150, "damage": 24, "rate": 0.6, "range": 170, "min_range": 50, "splash": 55},
@@ -21,12 +21,25 @@
       "3":  {"label": "Cannon III", "cost": 150, "damage": 54, "rate": 0.7, "range": 185, "min_range": 50, "splash": 65},
       "4a": {"label": "Cluster Bombard", "branch": "Cluster", "desc": "Shells split into bomblets", "cost": 240, "damage": 55, "rate": 0.7, "range": 185, "min_range": 50, "splash": 60, "bomblets": 5, "bomblet_damage": 24, "bomblet_splash": 40},
       "5a": {"label": "Cluster Artillery", "cost": 375, "damage": 80, "rate": 0.75, "range": 195, "min_range": 50, "splash": 65, "bomblets": 7, "bomblet_damage": 34, "bomblet_splash": 44},
-      "4b": {"label": "Siege Howitzer", "branch": "Howitzer", "desc": "Huge range, stuns", "cost": 240, "damage": 150, "rate": 0.4, "range": 300, "min_range": 80, "splash": 80, "stun": 0.5, "projectile_speed": 300},
-      "5b": {"label": "Grand Howitzer", "cost": 375, "damage": 240, "rate": 0.45, "range": 340, "min_range": 80, "splash": 95, "stun": 0.7, "projectile_speed": 320}
+      "4b": {"label": "Siege Howitzer", "style": "howitzer", "branch": "Howitzer", "desc": "Huge range, stuns", "cost": 240, "damage": 150, "rate": 0.4, "range": 300, "min_range": 80, "splash": 80, "stun": 0.5, "projectile_speed": 300},
+      "5b": {"label": "Grand Howitzer", "style": "howitzer", "cost": 375, "damage": 240, "rate": 0.45, "range": 340, "min_range": 80, "splash": 95, "stun": 0.7, "projectile_speed": 320}
+    }
+  },
+  "venom": {
+    "name": "Acid Vat", "desc": "Lobs acid and leaves burning green puddles.", "unlock": 2, "kind": "projectile", "damage_type": "poison",
+    "hits_air": false, "color": "#a6e01e", "projectile_speed": 340, "style": "glob", "poison_duration": 4.0, "max_stacks": 5, "pool_interval": 1.0,
+    "states": {
+      "1":  {"label": "Acid Vat", "cost": 160, "damage": 4, "rate": 0.8, "range": 150, "splash": 35, "poison_dps": 5, "shred": 0.1, "pool_dps": 4, "pool_radius": 34, "pool_duration": 2.4},
+      "2":  {"label": "Acid Vat II", "cost": 120, "damage": 6, "rate": 0.8, "range": 155, "splash": 38, "poison_dps": 8, "shred": 0.12, "pool_dps": 6, "pool_radius": 37, "pool_duration": 2.6},
+      "3":  {"label": "Acid Vat III", "cost": 160, "damage": 8, "rate": 0.85, "range": 165, "splash": 40, "poison_dps": 11, "shred": 0.15, "pool_dps": 9, "pool_radius": 40, "pool_duration": 2.8},
+      "4a": {"label": "Plague Vat", "branch": "Plague", "style": "spore", "desc": "Poison spreads on death", "cost": 256, "damage": 10, "rate": 0.9, "range": 170, "splash": 45, "poison_dps": 16, "shred": 0.15, "spread": true, "pool_dps": 10, "pool_radius": 42, "pool_duration": 2.8},
+      "5a": {"label": "Plague Vat Prime", "style": "spore", "cost": 400, "damage": 14, "rate": 0.95, "range": 180, "splash": 50, "poison_dps": 23, "shred": 0.18, "spread": true, "pool_dps": 14, "pool_radius": 46, "pool_duration": 3.0},
+      "4b": {"label": "Acid Geyser", "branch": "Geyser", "desc": "Melts armor, huge deep puddles", "cost": 256, "damage": 10, "rate": 0.85, "range": 165, "splash": 48, "poison_dps": 12, "shred": 0.35, "pool_dps": 17, "pool_radius": 54, "pool_duration": 3.6},
+      "5b": {"label": "Acid Geyser Prime", "cost": 400, "damage": 14, "rate": 0.9, "range": 175, "splash": 54, "poison_dps": 16, "shred": 0.6, "pool_dps": 26, "pool_radius": 64, "pool_duration": 4.2}
     }
   },
   "frost": {
-    "name": "Frost Spire", "unlock": 3, "kind": "pulse", "damage_type": "frost",
+    "name": "Frost Spire", "desc": "Freezing pulses slow everything nearby.", "unlock": 3, "kind": "pulse", "damage_type": "frost",
     "hits_air": false, "color": "#5fe3ff",
     "states": {
       "1":  {"label": "Frost Spire", "cost": 130, "damage": 3, "rate": 0.8, "range": 110, "slow": 0.35, "slow_duration": 1.5},
@@ -38,8 +51,21 @@
       "5b": {"label": "Blizzard Engine Prime", "cost": 325, "damage": 12, "rate": 1.0, "range": 200, "slow": 0.6, "slow_duration": 2.2, "hits_air": true}
     }
   },
+  "silo": {
+    "name": "Nuke Silo", "desc": "Launches a nuclear warhead. Radiation stays behind.", "unlock": 5, "kind": "projectile", "damage_type": "nuke",
+    "hits_air": true, "color": "#f2b90f", "style": "nuke", "min_range": 90,
+    "states": {
+      "1":  {"label": "Nuke Silo", "cost": 280, "damage": 130, "rate": 0.14, "range": 260, "splash": 85, "pool_dps": 9, "pool_duration": 3.5},
+      "2":  {"label": "Nuke Silo II", "cost": 210, "damage": 195, "rate": 0.15, "range": 275, "splash": 92, "pool_dps": 13, "pool_duration": 3.5},
+      "3":  {"label": "Nuke Silo III", "cost": 280, "damage": 290, "rate": 0.16, "range": 290, "splash": 100, "pool_dps": 19, "pool_duration": 4.0},
+      "4a": {"label": "MIRV Battery", "branch": "MIRV", "desc": "One launch, four warheads", "cost": 450, "damage": 170, "rate": 0.17, "range": 300, "splash": 82, "volley": 4, "spread_px": 95, "pool_dps": 14, "pool_duration": 3.5},
+      "5a": {"label": "MIRV Apocalypse", "cost": 700, "damage": 230, "rate": 0.18, "range": 320, "splash": 88, "volley": 6, "spread_px": 120, "pool_dps": 20, "pool_duration": 4.0},
+      "4b": {"label": "Tsar Bomb", "branch": "Tsar Bomb", "desc": "One warhead, enormous blast", "cost": 450, "damage": 780, "rate": 0.1, "range": 320, "splash": 165, "big": true, "stun": 0.8, "boss_pct": 0.02, "pool_dps": 34, "pool_duration": 5.0},
+      "5b": {"label": "Doomsday Bomb", "cost": 700, "damage": 1350, "rate": 0.11, "range": 350, "splash": 200, "big": true, "stun": 1.2, "boss_pct": 0.03, "pool_dps": 55, "pool_duration": 6.0}
+    }
+  },
   "tesla": {
-    "name": "Tesla Coil", "unlock": 6, "kind": "chain", "damage_type": "energy",
+    "name": "Tesla Coil", "desc": "Lightning jumps from enemy to enemy.", "unlock": 6, "kind": "chain", "damage_type": "energy",
     "hits_air": true, "color": "#8f7bff", "chain_range": 90, "chain_falloff": 0.82,
     "states": {
       "1":  {"label": "Tesla Coil", "cost": 180, "damage": 20, "rate": 0.9, "range": 140, "chains": 2},
@@ -52,7 +78,7 @@
     }
   },
   "railgun": {
-    "name": "Railgun", "unlock": 9, "kind": "projectile", "damage_type": "physical",
+    "name": "Railgun", "desc": "One shot, any armor, very long range.", "unlock": 9, "kind": "projectile", "damage_type": "physical",
     "hits_air": true, "color": "#ff3b4e", "projectile_speed": 2200, "style": "rail", "armor_pierce": 1.0,
     "states": {
       "1":  {"label": "Railgun", "cost": 220, "damage": 55, "rate": 0.5, "range": 280},
@@ -65,7 +91,7 @@
     }
   },
   "inferno": {
-    "name": "Inferno", "unlock": 12, "kind": "cone", "damage_type": "fire",
+    "name": "Inferno", "desc": "Burns everything in a cone.", "unlock": 12, "kind": "cone", "damage_type": "fire",
     "hits_air": false, "color": "#ff5a1f", "cone": 0.6,
     "states": {
       "1":  {"label": "Inferno", "cost": 170, "damage": 3, "rate": 4.0, "range": 105, "burn_dps": 6, "burn_duration": 2.0},
@@ -78,7 +104,7 @@
     }
   },
   "skyhunter": {
-    "name": "Skyhunter", "unlock": 15, "kind": "projectile", "damage_type": "physical",
+    "name": "Skyhunter", "desc": "Homing missiles against fliers.", "unlock": 15, "kind": "projectile", "damage_type": "physical",
     "hits_air": true, "hits_ground": false, "color": "#e8463a", "projectile_speed": 420, "style": "missile",
     "states": {
       "1":  {"label": "Skyhunter", "cost": 200, "damage": 30, "rate": 0.9, "range": 220, "volley": 2, "splash": 30},
@@ -86,25 +112,12 @@
       "3":  {"label": "Skyhunter III", "cost": 200, "damage": 58, "rate": 0.95, "range": 245, "volley": 3, "splash": 32},
       "4a": {"label": "Swarm Battery", "branch": "Swarm", "desc": "8 missiles per volley", "cost": 320, "damage": 32, "rate": 1.0, "range": 250, "volley": 8, "splash": 26},
       "5a": {"label": "Swarm Battery Prime", "cost": 500, "damage": 44, "rate": 1.0, "range": 265, "volley": 10, "splash": 28},
-      "4b": {"label": "Thunderhead", "branch": "Thunderhead", "desc": "Huge missile, hits ground too", "cost": 320, "damage": 220, "rate": 0.5, "range": 260, "volley": 1, "splash": 90, "hits_ground": true},
-      "5b": {"label": "Thunderhead Prime", "cost": 500, "damage": 340, "rate": 0.5, "range": 280, "volley": 1, "splash": 110, "hits_ground": true}
-    }
-  },
-  "venom": {
-    "name": "Venom Spore", "unlock": 19, "kind": "projectile", "damage_type": "poison",
-    "hits_air": false, "color": "#7ddf3a", "projectile_speed": 340, "style": "glob", "poison_duration": 4.0, "max_stacks": 5,
-    "states": {
-      "1":  {"label": "Venom Spore", "cost": 160, "damage": 4, "rate": 0.8, "range": 150, "splash": 35, "poison_dps": 6, "shred": 0.1},
-      "2":  {"label": "Venom Spore II", "cost": 120, "damage": 6, "rate": 0.8, "range": 155, "splash": 38, "poison_dps": 9, "shred": 0.12},
-      "3":  {"label": "Venom Spore III", "cost": 160, "damage": 8, "rate": 0.85, "range": 165, "splash": 40, "poison_dps": 12, "shred": 0.15},
-      "4a": {"label": "Plague Garden", "branch": "Plague", "desc": "Poison spreads on death", "cost": 256, "damage": 10, "rate": 0.9, "range": 170, "splash": 45, "poison_dps": 16, "shred": 0.15, "spread": true},
-      "5a": {"label": "Plague Garden Prime", "cost": 400, "damage": 14, "rate": 0.95, "range": 180, "splash": 50, "poison_dps": 23, "shred": 0.18, "spread": true},
-      "4b": {"label": "Acid Geyser", "branch": "Acid", "desc": "Melts armor, acid puddles", "cost": 256, "damage": 10, "rate": 0.85, "range": 165, "splash": 45, "poison_dps": 12, "shred": 0.35, "pool_dps": 12, "pool_duration": 3.0, "pool_interval": 1.0},
-      "5b": {"label": "Acid Geyser Prime", "cost": 400, "damage": 14, "rate": 0.9, "range": 175, "splash": 50, "poison_dps": 16, "shred": 0.6, "pool_dps": 18, "pool_duration": 3.5, "pool_interval": 1.0}
+      "4b": {"label": "Thunderhead", "style": "heavy", "branch": "Thunderhead", "desc": "Huge missile, hits ground too", "cost": 320, "damage": 220, "rate": 0.5, "range": 260, "volley": 1, "splash": 90, "hits_ground": true},
+      "5b": {"label": "Thunderhead Prime", "style": "heavy", "cost": 500, "damage": 340, "rate": 0.5, "range": 280, "volley": 1, "splash": 110, "hits_ground": true}
     }
   },
   "amplifier": {
-    "name": "Amplifier", "unlock": 23, "kind": "aura", "damage_type": "none",
+    "name": "Amplifier", "desc": "Strengthens towers nearby, reveals the hidden.", "unlock": 23, "kind": "aura", "damage_type": "none",
     "hits_air": true, "color": "#ffe27a", "reveals": true,
     "states": {
       "1":  {"label": "Amplifier", "cost": 250, "range": 140, "damage_mult": 1.15},
@@ -117,7 +130,7 @@
     }
   },
   "prism": {
-    "name": "Prism Laser", "unlock": 31, "kind": "beam", "damage_type": "energy",
+    "name": "Prism Laser", "desc": "A beam that grows hotter on one target.", "unlock": 31, "kind": "beam", "damage_type": "energy",
     "hits_air": true, "color": "#f2f2ff",
     "states": {
       "1":  {"label": "Prism Laser", "cost": 300, "dps_min": 20, "dps_max": 160, "ramp": 3.0, "range": 200},

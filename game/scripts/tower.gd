@@ -2,13 +2,10 @@ class_name Tower
 extends Node2D
 ## A tower on a build pad. Stats come from data/towers.json; each upgrade swaps the state.
 
-const OUTLINE := Color(0.11, 0.09, 0.14)
 const NEXT_STATES := {"1": ["2"], "2": ["3"], "3": ["4a", "4b"], "4a": ["5a"], "4b": ["5b"]}
-const SCALE := {"1": 0.78, "2": 0.86, "3": 0.94, "4a": 1.04, "4b": 1.04, "5a": 1.14, "5b": 1.14}
 const TARGET_MODES := ["first", "last", "strong", "weak", "closest"]
-const SPRITE_SCALE := 0.22
 const DETECT_RADIUS := 85.0
-const SPRITE_PIVOT := Vector2(256, 372)
+const LAND_TIME := 0.16  # a new tower drops onto its pad, then hits the ground
 
 var tower_id := ""
 var def: Dictionary = {}
@@ -23,8 +20,13 @@ var cooldown := 0.0
 var aim := -PI / 2.0
 var anim := 0.0
 var recoil := 0.0
-var pulse_flash := 0.0
-var sprite: Texture2D
+var rig: TowerRig
+var shot_age := 99.0
+var shot_index := 0
+var spin_boost := 0.0   # seconds of extra spinning gained by firing
+var born := 0.0
+var landed := false
+var upgrade_age := 99.0
 
 # set by the game every frame
 var damage_mult := 1.0
@@ -38,6 +40,7 @@ var disabled_color := Color.WHITE
 var fire_time := 0.0
 var pool_timer := 0.0
 var beam_target: Enemy
+var locked: Enemy  # aimed towers stay on one target until it dies or leaves range
 var beam_time := 0.0
 var beam_end := Vector2.ZERO
 var lightning: Array = []
@@ -56,8 +59,7 @@ func setup(id: String, game_ref: Node, pad: int, wave: int) -> void:
 func _set_state(s: String) -> void:
 	state = s
 	stats = def["states"][s]
-	var path := "res://art/towers/%s/tower_%s_l%s.png" % [tower_id, tower_id, s]
-	sprite = load(path) if ResourceLoader.exists(path) else null
+	rig = TowerRig.get_rig(tower_id, s)
 	queue_redraw()
 
 
@@ -86,6 +88,7 @@ func upgrade_cost(s: String) -> int:
 func upgrade(s: String) -> void:
 	spent += upgrade_cost(s)
 	_set_state(s)
+	upgrade_age = 0.0
 
 
 func range_px() -> float:
@@ -110,6 +113,8 @@ func hits_ground() -> bool:
 
 func cycle_target_mode() -> void:
 	target_mode = TARGET_MODES[(TARGET_MODES.find(target_mode) + 1) % TARGET_MODES.size()]
+	locked = null
+	beam_target = null
 
 
 func disable(duration: float, c: Color) -> void:
@@ -151,14 +156,22 @@ func make_hit(dmg: float) -> Dictionary:
 
 func _process(delta: float) -> void:
 	anim += delta
+	born += delta
+	upgrade_age += delta
+	shot_age += delta
+	if shot_age < 0.5:
+		spin_boost += delta
 	recoil = maxf(recoil - delta * 4.0, 0.0)
-	pulse_flash = maxf(pulse_flash - delta * 2.5, 0.0)
 	fire_time = maxf(fire_time - delta, 0.0)
+	if not landed and born >= LAND_TIME:
+		landed = true
+		game.tower_landed(self)
 	if not lightning.is_empty():
 		lightning[0] -= delta
 		if lightning[0] <= 0.0:
 			lightning.clear()
-	queue_redraw()
+	if born < 1.0 or shot_age < 0.25 or upgrade_age < 1.0 or (Engine.get_process_frames() + pad_index) % 2 == 0:
+		queue_redraw()  # idle machinery is animated on twos, like a cartoon
 	if disabled_time > 0.0:
 		disabled_time -= delta
 		beam_target = null
@@ -173,10 +186,11 @@ func _process(delta: float) -> void:
 		"pulse": _process_pulse()
 		"beam": _process_beam(delta)
 		_:
-			var target := _find_target()
+			var target := locked if is_instance_valid(locked) and _can_hit(locked) else _find_target()
+			locked = target
 			if target == null:
 				return
-			aim = lerp_angle(aim, (target.position - position).angle(), minf(1.0, delta * 14.0))
+			aim = lerp_angle(aim, _aim_at(target), minf(1.0, delta * 14.0))
 			if cooldown > 0.0:
 				return
 			cooldown = 1.0 / rate()
@@ -234,14 +248,43 @@ func _find_target() -> Enemy:
 
 func _fire_projectiles(target: Enemy) -> void:
 	var volley := int(stat("volley", 1))
-	var targets: Array = [target] if volley == 1 else _sorted_targets()
+	var targets: Array = [target]
+	if volley > 1:  # the locked target first, the rest of the volley on the next best ones
+		var others := _sorted_targets()
+		others.erase(target)
+		targets.append_array(others)
 	var spawn_pool := float(stat("pool_dps", 0.0)) > 0.0 and pool_timer <= 0.0
 	if spawn_pool:
 		pool_timer = float(stat("pool_interval", 1.0))
 	for i in volley:
 		var t: Enemy = targets[i % targets.size()]
 		game.spawn_projectile(self, t, i, spawn_pool and i == 0)
+	_muzzle_fx()
+	_shot()
+
+
+func _shot() -> void:
 	recoil = 1.0
+	shot_age = 0.0
+	shot_index += 1
+
+
+func _aim_at(target: Enemy) -> float:
+	return (target.center() - position - pivot()).angle()
+
+
+## The point the gun turns around, relative to the tower.
+func pivot() -> Vector2:
+	return rig.turret.pivot if rig and rig.turret else Vector2(0, -24)
+
+
+func _muzzle_fx() -> void:
+	var style := String(stat("style", "bolt"))
+	if style in ["shell", "howitzer", "missile", "heavy", "rail", "bullet"]:
+		var fx := game.spawn_fx("muzzle", muzzle(), 0.8 if style in ["missile", "bullet"] else 1.25) as Fx
+		fx.rotation = aim
+		if style != "bullet":
+			game.spawn_fx("smoke", muzzle() + Vector2.from_angle(aim) * 10.0, 0.7 if style == "missile" else 0.95)
 
 
 func _process_pulse() -> void:
@@ -251,7 +294,8 @@ func _process_pulse() -> void:
 	if targets.is_empty():
 		return
 	cooldown = 1.0 / rate()
-	pulse_flash = 1.0
+	_shot()
+	game.spawn_fx("frost", position + Vector2(0, 6), range_px() / 62.0, true)
 	game.spawn_ring(position, range_px(), Color(def["color"]))
 	var freeze_chance := float(stat("freeze_chance", 0.0))
 	var hit := make_hit(damage())
@@ -263,13 +307,14 @@ func _process_pulse() -> void:
 
 
 func _fire_chain(target: Enemy) -> void:
-	var points := [Vector2(0, -24)]
+	var points := PackedVector2Array([muzzle() - position])
 	var hit := make_hit(damage())
 	var current := target
 	var hit_set := {}
 	for i in int(stat("chains", 1)) + 1:
 		hit_set[current.get_instance_id()] = true
-		points.append(current.position - position)
+		points.append(current.center() - position)
+		game.spawn_fx("zap", current.center(), 0.4 + current.radius / 45.0)
 		game.apply_hit(current, hit)
 		hit["damage"] *= float(def.get("chain_falloff", 0.8))
 		var next: Enemy = null
@@ -283,17 +328,19 @@ func _fire_chain(target: Enemy) -> void:
 		if next == null:
 			break
 		current = next
-	lightning = [0.15, points]
-	recoil = 1.0
+	lightning = [0.18, points]
+	_shot()
 
 
 func _fire_cone(target: Enemy) -> void:
-	fire_time = 0.3
+	fire_time = 0.35
+	_shot()
+	var toward := (target.position - position).angle()  # on the ground, like the other enemies below
 	var half := float(stat("cone", 0.6)) * 0.5
 	var hit := make_hit(damage())
 	for e in _enemies_in_range():
 		var dir := e.position - position
-		if absf(angle_difference(aim, dir.angle())) <= half + atan2(e.radius, maxf(dir.length(), 1.0)):
+		if absf(angle_difference(toward, dir.angle())) <= half + atan2(e.radius, maxf(dir.length(), 1.0)):
 			game.apply_hit(e, hit)
 	if float(stat("pool_dps", 0.0)) > 0.0 and pool_timer <= 0.0:
 		pool_timer = float(stat("pool_interval", 1.5))
@@ -309,11 +356,14 @@ func _process_beam(delta: float) -> void:
 	if target == null:
 		return
 	beam_time += delta
+	spin_boost += delta
 	aim = (target.position - position).angle()
+	shot_age = 0.0
 	var ramp := clampf(beam_time / float(stat("ramp", 3.0)), 0.0, 1.0)
 	var dps := lerpf(float(stat("dps_min")), float(stat("dps_max")), ramp * ramp) * damage_mult * node_bonus
 	var hit := make_hit(dps * delta)
 	hit["crit_chance"] = 0.0
+	hit["soft"] = true
 	if bool(stat("line", false)):
 		var dir := Vector2.from_angle(aim)
 		beam_end = position + dir * range_px()
@@ -325,254 +375,126 @@ func _process_beam(delta: float) -> void:
 			if along > 0.0 and absf(rel.cross(dir)) <= e.radius + 10.0:
 				game.apply_hit(e, hit)
 	else:
-		beam_end = target.position
+		beam_end = target.center()
 		game.apply_hit(target, hit)
 
 
 # ---------------------------------------------------------------- drawing
 
+## 0 = string at rest (just fired), 1 = fully drawn and loaded.
+func _draw_amount() -> float:
+	var cd := 1.0 / maxf(rate(), 0.01)
+	var start := minf(0.12, cd * 0.2)
+	var finish := maxf(start + 0.12, cd * 0.8)
+	return smoothstep(start, finish, shot_age)
+
+
+func _pose() -> Dictionary:
+	return {
+		"aim": aim, "recoil": recoil, "t": anim, "shot_age": shot_age, "spin_boost": spin_boost, "fire": exp(-shot_age * 9.0),
+		"reload": clampf(1.0 - cooldown * rate(), 0.0, 1.0) if kind() != "aura" else 1.0,
+		"pull": _draw_amount(),
+	}
+
+
+## Where the next shot leaves the tower, in game coordinates.
+func muzzle(i: int = -1) -> Vector2:
+	if rig == null:
+		return position + Vector2(0, -30)
+	return position + rig.muzzle(_pose(), i if i >= 0 else shot_index)
+
+
+func top_y() -> float:
+	return rig.top if rig else -60.0
+
+
 func _draw() -> void:
-	var accent := Color(def["color"])
-	if kind() == "beam" and beam_target and is_instance_valid(beam_target) and disabled_time <= 0.0:
-		var end := beam_end - position
-		var ramp := clampf(beam_time / float(stat("ramp", 3.0)), 0.0, 1.0)
-		var w := 3.0 + ramp * 7.0
-		var beam_col := Color(0.7, 0.4, 1.0) if state.ends_with("b") else Color(1.0, 0.95, 0.6)
-		draw_line(Vector2(0, -20), end, Color(beam_col, 0.35), w * 2.2)
-		draw_line(Vector2(0, -20), end, beam_col, w)
-		draw_line(Vector2(0, -20), end, Color.WHITE, w * 0.35)
-	if sprite:
-		var size := Vector2(sprite.get_size()) * SPRITE_SCALE
-		draw_texture_rect(sprite, Rect2(-SPRITE_PIVOT * SPRITE_SCALE, size), false)
-		if recoil > 0.6:
-			draw_circle(Vector2.from_angle(aim) * 24.0 + Vector2(0, -16), 6.0 * recoil, Color(accent, 0.8))
-	else:
-		_draw_vector(accent)
+	if born < LAND_TIME:  # shadow of the falling tower
+		var k := born / LAND_TIME
+		draw_set_transform(Vector2(0, 4), 0.0, Vector2(1.0, 0.45))
+		draw_circle(Vector2.ZERO, 40.0 * k, Color(Comic.INK, 0.6 * k))
+		draw_set_transform(Vector2.ZERO)
+	if rig:
+		rig.draw(self, _body_transform(), _pose(), _body_tint())
+	if born < LAND_TIME:
+		return
+	if kind() == "beam" and is_instance_valid(beam_target) and disabled_time <= 0.0:
+		_draw_beam()
 	if kind() == "cone" and fire_time > 0.0:
-		_draw_flames(accent)
+		_draw_flames()
 	if not lightning.is_empty():
-		_draw_lightning(lightning[1], accent)
+		Comic.draw_bolt(self, lightning[1], Color(def["color"]).lightened(0.25), 4.0 + 3.0 * float(lightning[0]) / 0.18)
 	if disabled_time > 0.0:
-		draw_circle(Vector2.ZERO, 30.0, Color(disabled_color, 0.35))
-		draw_arc(Vector2.ZERO, 30.0, 0.0, TAU * fmod(disabled_time, 1.0), 24, disabled_color, 3.0)
-	if node_bonus > 1.0:
-		draw_arc(Vector2(0, 2), 33.0, 0.0, TAU, 32, Color(0.3, 1.0, 1.0, 0.6 + 0.3 * sin(anim * 4.0)), 2.0)
+		_draw_disabled()
 	_draw_pips(level_number())
 
 
-func _draw_flames(accent: Color) -> void:
+func _body_transform() -> Transform2D:
+	if born < LAND_TIME:
+		var k := born / LAND_TIME
+		return Transform2D(0.0, Vector2(0.86, 1.25), 0.0, Vector2(0, -230.0 * (1.0 - k * k)))
+	var squash := 0.0
+	var settle := born - LAND_TIME
+	if settle < 0.6:
+		squash = 0.26 * exp(-settle * 9.0) * cos(settle * 26.0)
+	if upgrade_age < 0.7:
+		squash -= 0.22 * exp(-upgrade_age * 7.0) * cos(upgrade_age * 22.0)
+	return Transform2D(0.0, Vector2(1.0 + squash, 1.0 - squash), 0.0, Vector2.ZERO)
+
+
+func _body_tint() -> Color:
+	if disabled_time > 0.0:
+		return Color(0.45, 0.45, 0.5).lerp(disabled_color, 0.35)
+	if upgrade_age < 0.35:
+		var k := 1.0 + 5.0 * (1.0 - upgrade_age / 0.35)
+		return Color(k, k, k * 0.9)
+	return Color.WHITE
+
+
+func _draw_disabled() -> void:
+	# prison bars of ink: frozen or knocked out
+	for i in 3:
+		var a := anim * 3.0 + TAU * i / 3.0
+		var at := Vector2(cos(a) * 26.0, top_y() * 0.55 + sin(a) * 8.0)
+		Comic.draw_frame(self, "zap", int(anim * 20.0 + i * 2) % 6, at, Vector2.ONE * 0.45, 0.0, disabled_color)
+	var left := clampf(disabled_time / 4.0, 0.0, 1.0)
+	draw_arc(Vector2(0, 4), 34.0, -PI / 2.0, -PI / 2.0 + TAU * left, 32, Comic.INK, 7.0)
+	draw_arc(Vector2(0, 4), 34.0, -PI / 2.0, -PI / 2.0 + TAU * left, 32, disabled_color, 3.5)
+
+
+## Jets of drawn fire: tongues grow with distance and wander inside the cone.
+func _draw_flames() -> void:
+	var from := muzzle(0) - position
 	var half := float(stat("cone", 0.6)) * 0.5
-	var r := range_px()
-	for i in 10:
-		var a := aim + randf_range(-half, half)
-		var d := randf_range(20.0, r)
-		var c := accent.lerp(Color(1.0, 0.9, 0.3), randf())
-		draw_circle(Vector2.from_angle(a) * d, 4.0 + d * 0.06, Color(c, 0.75))
+	var reach := range_px() - 14.0
+	var strength := clampf(fire_time / 0.2, 0.0, 1.0)
+	for i in range(8, -1, -1):
+		var k := fmod(i / 9.0 + anim * 2.6, 1.0)
+		var a := aim + sin(i * 2.4 + floorf(i / 9.0 + anim * 2.6) * 1.7) * half * 0.8 * k
+		var at := from + Vector2.from_angle(a) * (6.0 + reach * k)
+		var size := (0.35 + 1.05 * k) * (1.0 - 0.45 * smoothstep(0.75, 1.0, k)) * strength
+		Comic.draw_frame(self, "flame", (i * 3 + int(anim * 16.0)) % 10, at, Vector2(size, size * 1.15), a + PI / 2.0)
 
 
-func _draw_lightning(points: Array, accent: Color) -> void:
-	var jag := PackedVector2Array()
-	for i in points.size() - 1:
-		var a: Vector2 = points[i]
-		var b: Vector2 = points[i + 1]
-		jag.append(a)
-		var n := (b - a).orthogonal().normalized()
-		for k in range(1, 4):
-			jag.append(a.lerp(b, k / 4.0) + n * randf_range(-8.0, 8.0))
-	jag.append(points[-1])
-	draw_polyline(jag, Color(accent, 0.5), 7.0)
-	draw_polyline(jag, Color(0.9, 0.9, 1.0), 2.5)
+func _draw_beam() -> void:
+	var from := muzzle(0) - position
+	var to := beam_end - position
+	var ramp := clampf(beam_time / float(stat("ramp", 3.0)), 0.0, 1.0)
+	var w := (3.0 + ramp * 8.0) * (1.0 + 0.12 * sin(anim * 40.0))
+	var core := Color("c46bff") if state.ends_with("b") else Color("ffe27a") if state.ends_with("a") else Color("ff5a6a")
+	draw_line(from, to, Comic.INK, w + 7.0)
+	draw_line(from, to, core.darkened(0.25), w + 2.0)
+	draw_line(from, to, core.lightened(0.35), w * 0.7)
+	draw_line(from, to, Color.WHITE, w * 0.3)
+	Comic.draw_frame(self, "hit", int(anim * 22.0) % 3, from, Vector2.ONE * (0.35 + 0.3 * ramp), anim * 3.0, core.lightened(0.5))
+	Comic.draw_frame(self, "hit", int(anim * 22.0) % 3, to, Vector2.ONE * (0.6 + 0.8 * ramp), anim * 5.0, core.lightened(0.4))
 
 
-# Placeholder vector art, used until art/ has a sprite for this tower.
-func _draw_vector(accent: Color) -> void:
-	var s: float = SCALE[state]
-	var lvl := level_number()
-	var metal := Color(0.55, 0.42, 0.28) if lvl == 1 else Color(0.66, 0.71, 0.77) if lvl == 2 else Color(0.82, 0.86, 0.9)
-	var trim := Color(0.95, 0.76, 0.2) if lvl >= 3 else metal.darkened(0.3)
-	match tower_id:
-		"bolt": _draw_bolt(s, accent, metal, trim)
-		"cannon": _draw_cannon(s, accent, metal, trim)
-		"frost": _draw_frost(s, accent, metal, trim)
-		_: _draw_generic(s, accent, metal, trim)
-	if state == "5a" or state == "5b":
-		_crown(26.0 * s, accent)
-
-
-func _ring(r: float, fill: Color) -> void:
-	draw_circle(Vector2.ZERO, r + 3.0, OUTLINE)
-	draw_circle(Vector2.ZERO, r, fill)
-	draw_circle(Vector2(-r * 0.2, -r * 0.25), r * 0.55, fill.lightened(0.18))
-
-
-func _bar(from: Vector2, to: Vector2, width: float, fill: Color) -> void:
-	draw_line(from, to, OUTLINE, width + 5.0)
-	draw_line(from, to, fill, width)
-
-
-func _glow(pos: Vector2, r: float, c: Color) -> void:
-	draw_circle(pos, r * 1.8, Color(c, 0.18))
-	draw_circle(pos, r + 2.0, OUTLINE)
-	draw_circle(pos, r, c)
-	draw_circle(pos, r * 0.45, Color(1, 1, 1, 0.85))
-
-
-func _poly(pts: PackedVector2Array, fill: Color, scale_by: float = 1.0) -> void:
-	if scale_by != 1.0:
-		for i in pts.size():
-			pts[i] *= scale_by
-	var c := Vector2.ZERO
-	for p in pts:
-		c += p
-	c /= pts.size()
-	var outer := PackedVector2Array()
-	for p in pts:
-		outer.append(c + (p - c) * 1.15)
-	draw_colored_polygon(outer, OUTLINE)
-	draw_colored_polygon(pts, fill)
-
-
-func _draw_bolt(s: float, accent: Color, metal: Color, trim: Color) -> void:
-	_ring(20.0 * s, metal.darkened(0.15))
-	if level_number() >= 3:
-		draw_arc(Vector2.ZERO, 20.0 * s, 0, TAU, 32, trim, 3.0)
-	draw_set_transform(Vector2.ZERO, aim)
-	var back := -recoil * 4.0
-	match state:
-		"4a", "5a":
-			var n := 3 if state == "4a" else 4
-			for i in n:
-				var off := (i - (n - 1) / 2.0) * 6.0 * s
-				_bar(Vector2(back, off), Vector2(30.0 * s + back, off), 4.0 * s, metal.lightened(0.2))
-		"4b", "5b":
-			_bar(Vector2(back - 6, 0), Vector2(44.0 * s + back, 0), 6.0 * s, metal.lightened(0.15))
-			for i in (3 if state == "4b" else 5):
-				draw_circle(Vector2(14.0 + i * 7.0, 0) * s + Vector2(back, 0), 5.0 * s, accent)
-		_:
-			var rails := 1 if state == "1" else 2
-			for i in rails:
-				var off := (i - (rails - 1) / 2.0) * 7.0 * s
-				_bar(Vector2(back, off), Vector2(32.0 * s + back, off), 4.5 * s, metal.lightened(0.15))
-	_glow(Vector2.ZERO, 7.0 * s, accent if level_number() >= 2 else accent.darkened(0.3))
-	draw_set_transform(Vector2.ZERO, 0.0)
-
-
-func _draw_cannon(s: float, accent: Color, metal: Color, trim: Color) -> void:
-	var r := 23.0 * s
-	var pts := PackedVector2Array()
-	for i in 8:
-		pts.append(Vector2.from_angle(TAU * i / 8.0 + PI / 8.0) * r)
-	_poly(pts, metal.darkened(0.35))
-	if level_number() >= 3:
-		draw_polyline(pts + PackedVector2Array([pts[0]]), trim, 3.0)
-	draw_set_transform(Vector2.ZERO, aim)
-	var back := -recoil * 6.0
-	match state:
-		"4a", "5a":
-			var n := 3 if state == "4a" else 5
-			for i in n:
-				var dir := Vector2.from_angle((i - (n - 1) / 2.0) * 0.35)
-				_bar(dir * 4.0, dir * (24.0 * s + back), 9.0 * s, Color(0.2, 0.2, 0.24))
-		"4b", "5b":
-			_bar(Vector2(back, 0), Vector2(42.0 * s + back, 0), 15.0 * s, Color(0.18, 0.18, 0.22))
-		_:
-			_bar(Vector2(back, 0), Vector2(26.0 * s + back, 0), 14.0 * s, Color(0.2, 0.2, 0.24))
-	_glow(Vector2.ZERO, 8.0 * s, accent if level_number() >= 2 else accent.darkened(0.4))
-	draw_set_transform(Vector2.ZERO, 0.0)
-
-
-func _draw_frost(s: float, accent: Color, metal: Color, trim: Color) -> void:
-	_ring(17.0 * s, Color(0.85, 0.9, 0.95) if level_number() >= 3 else metal.darkened(0.1))
-	if level_number() >= 3:
-		draw_arc(Vector2.ZERO, 17.0 * s, 0, TAU, 32, trim, 3.0)
-	var c := Vector2(0, -8 + sin(anim * 2.5) * 3.0)
-	if state == "4b" or state == "5b":
-		draw_set_transform(c, anim * 2.0)
-		for i in 4:
-			_bar(Vector2.ZERO, Vector2.from_angle(TAU * i / 4.0) * 26.0 * s, 4.0, Color(0.9, 0.95, 1.0))
-		draw_set_transform(Vector2.ZERO, 0.0)
-	var h := 22.0 * s
-	var w := 11.0 * s
-	draw_circle(c, h * 1.1, Color(accent, 0.12 + pulse_flash * 0.25))
-	_poly(PackedVector2Array([c + Vector2(0, -h), c + Vector2(w, 0), c + Vector2(0, h * 0.6), c + Vector2(-w, 0)]), accent.lightened(0.1 if level_number() < 3 else 0.35))
-	if state == "4a" or state == "5a":
-		for i in 6:
-			var p := c + Vector2.from_angle(TAU * i / 6.0 + anim * 0.5) * (h * 0.95)
-			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(3, 0), p + Vector2(0, 6), p + Vector2(-3, 0)]), Color(0.85, 0.97, 1.0))
-
-
-func _draw_generic(s: float, accent: Color, metal: Color, trim: Color) -> void:
-	var lvl := level_number()
-	_ring(19.0 * s, metal.darkened(0.2))
-	if lvl >= 3:
-		draw_arc(Vector2.ZERO, 19.0 * s, 0, TAU, 32, trim, 3.0)
-	var branch_b := state.ends_with("b")
-	match tower_id:
-		"tesla":
-			for i in 3:
-				draw_arc(Vector2(0, -4), (14.0 - i * 4.0) * s, 0, TAU, 20, Color(0.8, 0.5, 0.25), 3.0)
-			var spheres := 1 if lvl < 4 else (3 if state == "4a" else 5 if state == "5a" else 1)
-			for i in spheres:
-				var p := Vector2(0, -10) if i == 0 else Vector2.from_angle(TAU * i / (spheres - 1) + anim) * 16.0 * s + Vector2(0, -10)
-				_glow(p, (9.0 if branch_b and lvl >= 4 else 7.0) * s * (1.0 if i == 0 else 0.6), accent)
-		"railgun":
-			draw_set_transform(Vector2.ZERO, aim)
-			var length := (40.0 if lvl < 4 else 50.0) * s
-			_bar(Vector2(-8 - recoil * 6.0, 0), Vector2(length - recoil * 6.0, 0), (5.0 if not branch_b else 8.0) * s, metal.darkened(0.3))
-			for i in mini(lvl, 4):
-				draw_circle(Vector2(10.0 + i * 8.0, 0) * s, 4.0 * s, accent)
-			_glow(Vector2(-4, 0), 6.0 * s, accent)
-			draw_set_transform(Vector2.ZERO, 0.0)
-		"inferno":
-			_poly(PackedVector2Array([Vector2(-14, 6), Vector2(14, 6), Vector2(18, -8), Vector2(-18, -8)]), Color(0.35, 0.25, 0.2), s)
-			draw_set_transform(Vector2(0, -4), aim)
-			_bar(Vector2.ZERO, Vector2((22.0 if state != "4a" and state != "5a" else 30.0) * s, 0), 9.0 * s, Color(0.55, 0.35, 0.2))
-			draw_set_transform(Vector2.ZERO, 0.0)
-			_glow(Vector2(0, -4), 7.0 * s, Color(1.0, 0.45, 0.1) if not branch_b else Color(1.0, 0.3, 0.05))
-		"skyhunter":
-			draw_set_transform(Vector2.ZERO, aim)
-			_poly(PackedVector2Array([Vector2(-12, -12), Vector2(16, -12), Vector2(16, 12), Vector2(-12, 12)]), Color(0.9, 0.9, 0.85), s)
-			var tubes := 1 if branch_b and lvl >= 4 else mini(lvl + 1, 4)
-			for i in tubes:
-				var y := (i - (tubes - 1) / 2.0) * 6.0 * s
-				draw_circle(Vector2(12.0 * s, y), (3.0 if tubes > 1 else 8.0) * s, accent)
-			draw_set_transform(Vector2.ZERO, 0.0)
-		"venom":
-			var bulbs := 1 if lvl < 4 or branch_b else (3 if state == "4a" else 4)
-			for i in bulbs:
-				var p := Vector2(0, -6) if i == 0 else Vector2.from_angle(TAU * i / (bulbs - 1)) * 12.0 * s + Vector2(0, -4)
-				var r := (13.0 if i == 0 else 7.0) * s
-				draw_circle(p, r + 2.5, OUTLINE)
-				draw_circle(p, r, accent.darkened(0.15))
-				draw_circle(p + Vector2(-r * 0.3, -r * 0.3), r * 0.35, Color(0.7, 0.4, 0.9))
-			if branch_b and lvl >= 4:
-				draw_circle(Vector2(0, -8), 5.0 * s, Color(0.85, 1.0, 0.3))
-		"amplifier":
-			_poly(PackedVector2Array([Vector2(0, -30), Vector2(9, -4), Vector2(0, 8), Vector2(-9, -4)]), Color(0.95, 0.93, 0.85), s)
-			for i in mini(lvl, 3):
-				draw_set_transform(Vector2(0, -10), anim * (1.0 + i * 0.5))
-				draw_arc(Vector2.ZERO, (16.0 + i * 5.0) * s, 0, TAU * 0.75, 20, Color(1.0, 0.82, 0.3) if not branch_b else Color(1.0, 0.95, 0.4), 2.5)
-				draw_set_transform(Vector2.ZERO, 0.0)
-			_glow(Vector2(0, -24) * s, 4.0 * s, Color(1.0, 0.3, 0.3) if state.ends_with("a") and lvl >= 4 else accent)
-		"prism":
-			var h := 22.0 * s
-			var c := Vector2(0, -8 + sin(anim * 2.0) * 2.0)
-			var col := Color(0.25, 0.1, 0.35) if branch_b and lvl >= 4 else Color(0.9, 0.95, 1.0)
-			_poly(PackedVector2Array([c + Vector2(0, -h), c + Vector2(h * 0.5, 0), c + Vector2(0, h * 0.5), c + Vector2(-h * 0.5, 0)]), col)
-			for i in 3:
-				draw_line(c, c + Vector2.from_angle(anim + TAU * i / 3.0) * h * 0.8, Color.from_hsv(fmod(anim * 0.2 + i / 3.0, 1.0), 0.6, 1.0, 0.7), 2.0)
-			if lvl >= 3:
-				draw_arc(c, h * 0.9, 0, TAU, 24, trim, 2.0)
-
-
-func _crown(r: float, accent: Color) -> void:
-	draw_arc(Vector2.ZERO, r + 4.0 + sin(anim * 3.0) * 2.0, 0, TAU, 40, Color(accent, 0.6), 2.5)
-	for i in 5:
-		draw_circle(Vector2.from_angle(-PI / 2.0 + (i - 2) * 0.3) * (r + 2.0), 3.0, Color(1.0, 0.85, 0.25))
-
-
+## Level studs on the front of the pad.
 func _draw_pips(lvl: int) -> void:
 	for i in lvl:
-		var p := Vector2((i - (lvl - 1) / 2.0) * 9.0, 30.0)
-		draw_circle(p, 4.0, OUTLINE)
-		draw_circle(p, 2.8, Color(1.0, 0.85, 0.25))
+		var p := Vector2((i - (lvl - 1) / 2.0) * 11.0, 27.0)
+		var r := 5.6
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r - 2), p + Vector2(r + 2, 0), p + Vector2(0, r + 2), p + Vector2(-r - 2, 0)]), Comic.INK)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r + 1), p + Vector2(r - 1, 0), p + Vector2(0, r - 1), p + Vector2(-r + 1, 0)]),
+				Comic.GOLD if lvl < 4 else Comic.TOXIC if state.ends_with("a") else Color("ff5236"))

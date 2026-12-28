@@ -2,7 +2,7 @@
 
 Working title: **Bastion Lanes** (placeholder, rename freely)
 Engine: Godot 4 (GDScript) · Target: Android / Google Play, portrait-free landscape, phones first
-Style: 2D arcade, top-down 3/4 view, bold outlines, saturated colors, punchy VFX
+Style: grim, hand-inked comic: solid blacks, dirty flat colours, hatching, poison-green, nuclear-yellow and blood-red accents (see [comic-style.md](comic-style.md))
 
 ---
 
@@ -10,7 +10,7 @@ Style: 2D arcade, top-down 3/4 view, bold outlines, saturated colors, punchy VFX
 
 1. **Tactics over grinding.** Every level is beatable at 3 stars without meta upgrades if you build smart. Enemy mixes are chosen so no single tower solves a world.
 2. **Readable chaos.** Lots of things explode, but silhouettes, colors and damage numbers always tell you what is happening.
-3. **Towers you get attached to.** 10 towers, each with 5 levels and a branch choice at level 4, and visuals that get dramatically cooler while staying recognisable.
+3. **Towers you get attached to.** 11 towers, each with 5 levels and a branch choice at level 4, and visuals that get dramatically cooler while staying recognisable.
 4. **Short sessions.** A level takes 4 to 8 minutes. Fast-forward (x2, x3) is always available.
 
 ---
@@ -44,7 +44,8 @@ Style: 2D arcade, top-down 3/4 view, bold outlines, saturated colors, punchy VFX
 |---|---|---|---|
 | Physical | Bolt, Cannon, Railgun, Missile | Unarmored, Shielded | **Armored** (-50%) |
 | Energy | Tesla, Prism | Armored | **Shielded** (shield soaks energy at 2x efficiency) |
-| Elemental (Fire, Frost, Poison) | Inferno, Frost Spire, Venom Spore | Regenerators (fire/poison stop regen) | **Elemental-resistant** enemies per world |
+| Elemental (Fire, Frost, Poison) | Inferno, Frost Spire, Acid Vat | Regenerators (fire/poison stop regen) | **Elemental-resistant** enemies per world |
+| Nuclear | Nuke Silo, the player's Nuke | Crowds of anything, ignores resistances | Bosses take only a small share of it |
 
 Status effects: Slow, Freeze, Burn, Poison (stacks), Armor Shred, Stun, Reveal (makes stealth targetable).
 Bosses take 50% duration from crowd control and are immune to Freeze and instakill.
@@ -53,7 +54,7 @@ Bosses take 50% duration from crowd control and are immune to Freeze and instaki
 
 ## 4. Towers
 
-10 towers. Each has **5 levels**. At **level 4** the player chooses **Branch A or Branch B**, which continues to level 5. That gives 7 visual states per tower: L1, L2, L3, L4A, L5A, L4B, L5B.
+11 towers. Each has **5 levels**. At **level 4** the player chooses **Branch A or Branch B**, which continues to level 5. That gives 7 visual states per tower: L1, L2, L3, L4A, L5A, L4B, L5B.
 
 Upgrade cost relative to build cost: L2 = 0.75x, L3 = 1.0x, L4 = 1.6x, L5 = 2.5x.
 Damage roughly x1.5 per level; range +10% at L3 and L5.
@@ -67,9 +68,10 @@ Damage roughly x1.5 per level; range +10% at L3 and L5.
 | 5 | **Railgun** | Extreme range, armor pierce | Physical | Ground + Air | 220 | Level 9 |
 | 6 | **Inferno** | Short cone, burn, anti-regen | Fire | Ground | 170 | Level 12 |
 | 7 | **Skyhunter** | Homing missiles, anti-air | Physical | Air (B: both) | 200 | Level 15 |
-| 8 | **Venom Spore** | Poison stacks, armor shred | Poison | Ground | 160 | Level 19 |
+| 8 | **Acid Vat** | Acid puddles, poison stacks, armor shred | Poison | Ground | 160 | Level 2 |
 | 9 | **Amplifier** | Support aura, reveals stealth, no attack | none | n/a | 250 | Level 23 |
 | 10 | **Prism Laser** | Ramping beam, boss killer | Energy | Ground + Air | 300 | Level 31 |
+| 11 | **Nuke Silo** | Rare, huge blasts that leave radiation | Nuclear | Ground + Air | 280 | Level 5 |
 
 ### Branches
 
@@ -82,9 +84,16 @@ Damage roughly x1.5 per level; range +10% at L3 and L5.
 | Railgun | **Deadeye**: 30% crit for 3x, reveals stealth in range | **Executioner**: instantly kills non-boss enemies under 15% HP, +5% boss max-HP damage |
 | Inferno | **Dragon Maw**: long cone, burning enemies spread fire on death | **Magma Forge**: leaves lava pools on the path |
 | Skyhunter | **Swarm Battery**: 8 mini missiles per volley | **Thunderhead**: one heavy missile, big splash, hits ground too |
-| Venom Spore | **Plague Garden**: poison spreads to nearby enemies on death | **Acid Geyser**: heavy armor shred (-60% armor), puddles |
+| Acid Vat | **Plague Vat**: poison spreads to nearby enemies on death | **Acid Geyser**: heavy armor shred (-60% armor), huge deep puddles |
 | Amplifier | **War Totem**: +25% fire rate, +10% crit to towers in radius | **Treasury Beacon**: +50% gold from kills in radius |
 | Prism Laser | **Solar Lance**: beam pierces everything in a line | **Singularity Focus**: ramps 2x faster, much higher cap, single target |
+| Nuke Silo | **MIRV**: one launch, 4 then 6 warheads | **Tsar Bomb**: one warhead with an enormous blast and a stun |
+
+### Puddles
+
+Acid Vat, Magma Forge and every nuclear blast leave a puddle on the road: acid (poison and armor shred), lava (burn) or
+radiation (nuclear damage). Puddles of one kind overlap visually but damage each enemy once per tick, so covering more road
+beats stacking one spot.
 
 Exact numbers live in `data/towers.json` (created in step 2) so balancing never needs code changes.
 
@@ -136,11 +145,11 @@ Mini-boss on every level ending in 5, world boss on every level ending in 0.
 
 | World | Levels | Theme | Lane mechanic | Visual palette |
 |---|---|---|---|---|
-| 1. Verdant Vale | 1 to 10 | Rolling fields, ruins | Basic single lanes, then forks | Greens, warm stone |
-| 2. Scorched Dunes | 11 to 20 | Desert, temples | **Sandstorms** shrink tower range by 30% for 10s | Ochre, terracotta, teal accents |
-| 3. Frostpeak | 21 to 30 | Glaciers, ice caves | **Ice paths** make enemies 40% faster on some tiles | Ice blue, white, violet |
-| 4. Neon Foundry | 31 to 40 | Industrial cyber city | **Power nodes**: pads on nodes get +25% damage; conveyors move enemies | Dark steel, neon magenta and cyan |
-| 5. Void Rift | 41 to 50 | Cosmic floating islands | **Rifts** teleport enemies between lanes | Deep purple, gold, black |
+| 1. Dead Vale | 1 to 10 | Dead fields, gallows, crows | Basic single lanes, then forks | Sick olive, ink, blood red |
+| 2. Bone Dunes | 11 to 20 | Desert of bones, tombs | **Sandstorms** shrink tower range by 30% for 10s | Dirty ochre, bone, rust |
+| 3. Frozen Graves | 21 to 30 | Snowed-in graveyards | **Ice paths** make enemies 40% faster on some tiles | Grey blue, bone white |
+| 4. Black Foundry | 31 to 40 | Soot, furnaces, chains | **Power nodes**: pads on nodes get +25% damage; conveyors move enemies | Black steel, ember orange |
+| 5. Void Rift | 41 to 50 | Broken ground over the void | **Rifts** teleport enemies between lanes | Purple, black, pale gold |
 
 ### Level list
 
@@ -149,10 +158,10 @@ Lane layouts: **S** = single lane, **F** = fork (splits and rejoins), **M** = mu
 | # | Layout | Waves | Focus / new element |
 |---|---|---|---|
 | 1 | S | 6 | Tutorial: build Bolt |
-| 2 | S | 8 | Runners, targeting priority |
+| 2 | S | 8 | Runners; Acid Vat unlocked |
 | 3 | L | 8 | Frost Spire unlocked |
 | 4 | S | 10 | Swarmlings, Cannon value |
-| 5 | F | 10 | **Iron Beetle**, Brutes |
+| 5 | F | 10 | **Iron Beetle**, Brutes; Nuke Silo unlocked |
 | 6 | F | 12 | Tesla unlocked vs armor |
 | 7 | S + A | 12 | Drones (air) |
 | 8 | M | 12 | Two spawns |
@@ -166,7 +175,7 @@ Lane layouts: **S** = single lane, **F** = fork (splits and rejoins), **M** = mu
 | 16 | X + A | 15 | Heavy air waves |
 | 17 | F | 15 | Splitters |
 | 18 | L | 16 | Limited pads (10) |
-| 19 | M + A | 16 | Venom Spore unlocked |
+| 19 | M + A | 16 | Mixed ground and air |
 | 20 | P + A | 18 | **Pharaoh Colossus** |
 | 21 | S | 14 | Regenerators; ice paths |
 | 22 | F | 15 | Frost-resistant variants |
@@ -201,9 +210,11 @@ Lane layouts: **S** = single lane, **F** = fork (splits and rejoins), **M** = mu
 
 Each level is defined in a data file (`data/levels/level_XX.tres`) holding the tilemap, path curves, pads, waves and modifiers, so new levels never need new code.
 
-### 6.4 Hero ability
+### 6.4 The Nuke (player ability)
 
-One active ability per level with a cooldown, picked from three unlocked in Research: **Airstrike** (damage line), **Time Warp** (slows everything 50% for 5s), **Gold Rush** (+100 gold).
+The player's own strike, on a button in the lower left corner. It starts 60% charged and fills up from kills, enough for
+about five strikes in a level. Tap the button, tap the target: a warhead comes down after a short warning. It takes 80% of the
+maximum health of everything within 175 px (bosses 12%) and leaves radiation on the road for 6 seconds.
 
 ### 6.5 Research tree (meta progression)
 
@@ -231,4 +242,3 @@ Spend Crystals on small perks: +5% tower damage per type, +1 life, +50 starting 
 
 1. Title: keep "Bastion Lanes" as a placeholder or do you have a name?
 2. Monetisation: free with ads, premium, or decide later?
-3. Art: will you generate the tower art with an AI image tool (prompts are in `docs/art/`), and do you want me to plan for animated sprites or static sprites with code-driven effects (recommended, much cheaper)?
