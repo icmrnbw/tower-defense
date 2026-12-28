@@ -62,6 +62,8 @@ func tick(delta: float) -> void:
 		for t in game.tower_layer.get_children():
 			if not t.next_states().is_empty():
 				game.upgrade(t.pad_index, t.next_states()[0])
+	if _once("back_at"):
+		game.get_tree().root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	if _once("boss_at"):
 		game.hud.boss_intro(String(opts.get("boss", "iron_beetle")))
 	if _once("win_at"):
@@ -115,7 +117,7 @@ func _shoot(wait: float) -> void:
 func _save(time: float) -> void:
 	await RenderingServer.frame_post_draw
 	var img: Image = game.get_viewport().get_texture().get_image()
-	img.save_png(String(opts.get("shots", "/tmp")).path_join("%s%s_%05.1f.png" % [opts.get("name", ""), Data.current_level, time]))
+	img.save_png(String(opts.get("shots", "/tmp")).path_join("%s%s_%06.2f.png" % [opts.get("name", ""), Data.current_level, time]))
 
 
 func on_leak(_e: Enemy) -> void:

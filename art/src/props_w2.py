@@ -631,6 +631,12 @@ PROPS = [
     (lambda: scrub(9), (-22, -20, 44, 32), 8, 7), (scatter, (-20, -18, 40, 30), 10, 5),
     (sign, (-24, -58, 48, 76), 10, 2), (totem, (-24, -64, 54, 82), 10, 2),
 ]
-MBOX = (-88, -134, 176, 172)
-LANDMARKS = [(leviathan, MBOX, 60), (bomber, MBOX, 60), (colossus, MBOX, 56), (temple, MBOX, 58), (gallows, MBOX, 50)]
+
+
+def mark(draw, radius, k=0.86):
+    """LANDMARKS entry: drawn large for detail, set down on the map at about 150 px wide."""
+    return (lambda: group(draw(), scale=k), tuple(v * k for v in (-94, -142, 190, 182)), round(radius * k))
+
+
+LANDMARKS = [mark(leviathan, 60), mark(bomber, 60), mark(colossus, 56), mark(temple, 58), mark(gallows, 50)]
 COUNT = 95

@@ -15,6 +15,7 @@ var feet := Vector2.ZERO
 var phase := 0.0
 var t := 0.0
 var life := 0.7
+var trail := PackedVector2Array()
 
 
 func setup(e: Enemy) -> void:
@@ -31,6 +32,8 @@ func setup(e: Enemy) -> void:
 	if e.freeze_time > 0.0:
 		cause = "frost"
 	life = LIFE[cause]
+	if style == "worm":
+		trail = e.worm_trail()
 
 
 func _process(delta: float) -> void:
@@ -44,6 +47,7 @@ func _draw() -> void:
 	var k := clampf(t / life, 0.0, 1.0)
 	var alpha := 1.0 - smoothstep(0.6, 1.0, k)
 	var stand := Transform2D(0.0, Vector2(flip, 1.0) * unit, 0.0, feet)
+	rig.trail = trail
 	match cause:
 		"blast", "nuke":
 			var ink := Color(Comic.INK, 1.0) if cause == "nuke" or t < 0.05 else Color(Comic.INK, 0.55)

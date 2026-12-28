@@ -186,3 +186,15 @@ func image(texture: Texture2D, size: float) -> TextureRect:
 	r.custom_minimum_size = Vector2(size, size)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+
+## Width taken by the camera cutout and rounded corners on the left (x) and right (y), in interface pixels.
+func notch(view: Vector2) -> Vector2:
+	if not OS.has_feature("mobile"):
+		return Vector2.ZERO
+	var window := Vector2(DisplayServer.window_get_size())
+	var safe := DisplayServer.get_display_safe_area()
+	if window.x <= 0.0 or safe.size.x <= 0:
+		return Vector2.ZERO
+	var k := view.x / window.x
+	return Vector2(clampf(safe.position.x * k, 0.0, 120.0), clampf((window.x - safe.end.x) * k, 0.0, 120.0))

@@ -47,6 +47,7 @@ var extra: Dictionary = {}
 var parts: Array[Part] = []        # draw order (by z)
 var solve_order: Array[Part] = []  # parents before children
 var index: Dictionary = {}         # name -> Part
+var trail := PackedVector2Array()  # worms only: set before drawing, see _draw_worm
 
 
 static func get_rig(rig_id: String) -> MonsterRig:
@@ -180,13 +181,13 @@ func draw_exploded(ci: CanvasItem, base: Transform2D, ph: float, t: float, k: fl
 		if p.name == "shadow":
 			continue
 		var is_seg := style == "worm" and p.name == "seg"
-		for c in (int(extra.get("segments", 5)) if is_seg else 1):
+		for c in (worm_length() if is_seg else 1):
 			var mid := p.dest.get_center()
 			var spin := float((i * 7 + c * 5) % 11 - 5) * 0.55
 			var dir := Vector2(float((i * 5 + c * 3) % 9 - 4) / 4.0, -0.4 - float((i * 3 + c) % 5) * 0.22)
 			var fly := dir * height * 1.1 * ease(k, 0.5) + Vector2(0, height * 1.5 * k * k)
 			if is_seg:
-				fly.x -= (c + 1) * float(extra.get("spacing", 20.0))
+				fly += trail[c + 1] if c + 1 < trail.size() and trail[c + 1].is_finite() else Vector2(-(c + 1) * worm_spacing(), 0)
 			ci.draw_set_transform_matrix(base * Transform2D(0.0, fly) * p.xf
 					* Transform2D(spin * k, Vector2.ONE * (1.0 - 0.25 * k), 0.0, mid).translated_local(-mid))
 			_quad(ci, p, modulate, overlay)
@@ -201,29 +202,51 @@ func _quad(ci: CanvasItem, p: Part, modulate: Color, overlay: Color) -> void:
 		ci.draw_texture_rect_region(tex, p.dest, p.sil, overlay)
 
 
-## Worms: a head, a repeated body segment and a tail laid along a travelling wave.
+## Worms: a head, a repeated body segment and a tail laid along a travelling wave. `trail` holds
+## where each of them stands (rig units, relative to the head) so the body bends with the road.
 func _draw_worm(ci: CanvasItem, base: Transform2D, ph: float, modulate: Color, overlay: Color) -> void:
-	var n := int(extra.get("segments", 5))
-	var spacing := float(extra.get("spacing", 20.0))
+	var n := worm_length()
+	var spacing := worm_spacing()
 	var wave := float(extra.get("wave", 6.0))
 	var taper := float(extra.get("taper", 0.06))
-	var at := PackedVector2Array()
+	var ground := trail
+	if ground.size() != n + 2:
+		ground = PackedVector2Array()
+		for i in n + 2:
+			ground.append(Vector2(-i * spacing, 0))
+	var lift := PackedFloat32Array()
 	for i in n + 2:
-		at.append(Vector2(-i * spacing, -absf(sin(ph - i * 0.9)) * wave - sin(ph - i * 0.9) * wave * 0.3))
+		lift.append(-absf(sin(ph - i * 0.9)) * wave - sin(ph - i * 0.9) * wave * 0.3)
 	if index.has("shadow"):
 		for i in range(n + 1, -1, -1):
-			ci.draw_set_transform_matrix(base * Transform2D(0.0, Vector2.ONE * (1.0 - taper * i), 0.0, Vector2(-i * spacing, 0)))
-			_quad(ci, index["shadow"], modulate, overlay)
-	if index.has("tail"):
-		ci.draw_set_transform_matrix(base * Transform2D(sin(ph - n) * 0.3, Vector2.ONE * (1.0 - taper * n), 0.0, at[n + 1]))
-		_quad(ci, index["tail"], modulate, overlay)
-	for i in range(n, 0, -1):
-		var tilt := (at[i - 1].y - at[i].y) / spacing * 0.6
-		ci.draw_set_transform_matrix(base * Transform2D(-tilt, Vector2.ONE * (1.0 - taper * i), 0.0, at[i]))
-		_quad(ci, index["seg"], modulate, overlay)
+			if ground[i].is_finite():
+				ci.draw_set_transform_matrix(base * Transform2D(0.0, Vector2.ONE * (1.0 - taper * i), 0.0, ground[i]))
+				_quad(ci, index["shadow"], modulate, overlay)
+	for i in range(n + 1, 0, -1):
+		if not ground[i].is_finite():
+			continue
+		var is_tail := i == n + 1
+		if is_tail and not index.has("tail"):
+			continue
+		var along := ground[i - 1] - ground[i] if ground[i - 1].is_finite() else Vector2.RIGHT
+		var side := -1.0 if along.x < -absf(along.y) * 0.5 else 1.0  # this part still walks the other way
+		var bend := Vector2(absf(along.x) + 0.01, along.y * side).angle() * (0.75 if is_tail else 0.3)
+		var tilt := bend + (sin(ph - n) * 0.3 if is_tail else -(lift[i - 1] - lift[i]) / spacing * 0.6)
+		var size := 1.0 - taper * mini(i, n)
+		var xf := Transform2D(Vector2(side * size, 0), Vector2(0, size), ground[i] + Vector2(0, lift[i])) * Transform2D(tilt, Vector2.ZERO)
+		ci.draw_set_transform_matrix(base * xf)
+		_quad(ci, index["tail" if is_tail else "seg"], modulate, overlay)
 	for p in parts:
 		if p.name in ["shadow", "seg", "tail"]:
 			continue
-		ci.draw_set_transform_matrix(base * Transform2D(0.0, at[0]) * p.xf)
+		ci.draw_set_transform_matrix(base * Transform2D(0.0, Vector2(0, lift[0])) * p.xf)
 		_quad(ci, p, modulate, overlay)
 	ci.draw_set_transform(Vector2.ZERO)
+
+
+func worm_length() -> int:
+	return int(extra.get("segments", 5))
+
+
+func worm_spacing() -> float:
+	return float(extra.get("spacing", 20.0))

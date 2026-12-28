@@ -176,9 +176,9 @@ def app_icon():
         rays += flat(poly_d([(0, 0), (math.cos(a) * 90, math.sin(a) * 90), (math.cos(a + 0.17) * 90, math.sin(a + 0.17) * 90)]), "#7c0f14")
     back = flat(rect_d(-60, -60, 120, 120), "#c81f24") + rays
     back += flat(rect_d(-60, -60, 120, 120), "url(#hatch45)", 0.25)
-    face = group(bomb_svg(1.0), scale=0.92)
+    face = group(bomb_svg(1.0), scale=0.68)
     box = (-58, -58, 116, 116)  # 4 units of bleed, cut off below
-    for name, svg in (("icon_back", back), ("icon_front", face), ("icon", back + group(face, scale=1.25))):
+    for name, svg in (("icon_back", back), ("icon_front", face), ("icon", back + group(face, scale=1.69))):
         im = ink.render_many([(svg, box)], 512 / 108, wobble=0.4)[0]
         im = im.crop((19, 19, 19 + 512, 19 + 512))
         out = os.path.join(GAME_ART, "ui")

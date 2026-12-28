@@ -5,6 +5,8 @@ Everything is bolted to, torn out of or eaten into the same black floor plates (
 import math
 import random
 
+import numpy as np
+
 import ink
 from ink import (INK, blob, brush, circ, ell, ell_d, eye, flat, glow, glow_line, group, hazard, limb, line, mix, poly, poly_d,
                  poly_s, rect, rect_d, rivets, shape, skull, smooth_d, spots, tones, trefoil)
@@ -127,7 +129,7 @@ def bubble(x, y, r):
             + flat(ell_d(x - r * 0.3, y - r * 0.35, r * 0.34, r * 0.26), "#f6ffd0"))
 
 
-def acid(x, y, rx, ry, seed=1, bubbles=3, crust=True):
+def acid(x, y, rx, ry, seed=1, bubbles=3, crust=True, at=None):
     """Pool eaten into the floor: burnt lip, dark near wall, sick light on the far side, bubbles."""
     rng = random.Random(seed * 7 + 1)
     p = wobble_ring(rx, ry, seed)
@@ -139,7 +141,9 @@ def acid(x, y, rx, ry, seed=1, bubbles=3, crust=True):
     s += clip(d, flat(smooth_d(scaled(p, 1.0, 1.4, 2.0)), "#6f9614") + flat(smooth_d(scaled(p, 0.86, 2.0, 2.2)), "#88b41a")
               + "".join(brush([(cx - w, cy), (cx, cy + 0.7), (cx + w, cy - 0.3)], 1.3, "#e4ff8a") for cx, cy, w in
                         ((rx * 0.3, ry * 0.52, rx * 0.26), (-rx * 0.42, ry * 0.18, rx * 0.16), (rx * 0.42, -ry * 0.1, rx * 0.12))))
-    for _ in range(bubbles):
+    for bx, by, br in at or ():
+        s += bubble(bx, by, br)
+    for _ in range(0 if at else bubbles):
         a, q = rng.random() * math.tau, rng.uniform(0.1, 0.62)
         s += bubble(rx * q * math.cos(a), ry * q * math.sin(a), rng.uniform(1.2, 2.5))
     for _ in range(3):
@@ -218,7 +222,7 @@ def drum(mat=YEL, h=21, w=15, sign=True, dent=0.0):
 def puffs(circles, mat, sw=1.6):
     """Cumulus: one outline round the lot, a black crescent under every ball. circles = back to front."""
     s = "".join(f'<circle cx="{x:.2f}" cy="{y:.2f}" r="{r + sw:.2f}" fill="{INK}"/>' for x, y, r in circles)
-    return s + "".join(ell(x, y, r, r * 0.96, mat, sw=0, sh=r * 0.26, hl=max(0.6, r * 0.12), hatch=r > 4) for x, y, r in circles)
+    return s + "".join(ell(x, y, r, r * 0.96, mat, sw=0, sh=r * 0.26, hl=max(0.6, r * 0.12), hatch=r > 7) for x, y, r in circles)
 
 
 def smoke(x, y, s, seed=1, mat=("#5d6655", "#383f36", "#1b1f1c"), n=4, lean=0.5, up=1.0):
@@ -259,14 +263,16 @@ def lone_barrel():
 
 
 def puddle(seed, rx=22, ry=9, extra=0):
-    s = acid(0, 0, rx, ry, seed, 4)
+    spots_at = {8: ((-4.6, 0.6, 2.7), (-1.0, -1.4, 1.5), (-0.6, 1.9, 1.0)), 23: ((5.0, -0.4, 2.2), (2.0, 1.5, 1.1), (7.6, 1.4, 0.9), (4.4, 2.4, 0.7)), 3: ((9.6, 1.4, 2.4), (12.6, -0.8, 1.3), (-11, 0.6, 1.6)),
+                 14: ((5.4, 3.0, 2.6), (9.0, 3.6, 1.5), (7.8, 0.8, 1.2), (3.0, 5.0, 0.9))}
+    s = acid(0, 0, rx, ry, seed, 4, at=spots_at.get(seed))      # placed by hand: two equal bubbles look like a face
     if extra == 1:      # somebody nearly got out
         for x, h, a in ((-6, 9, -18), (-3.2, 12, -6), (0, 12.4, 4), (3, 10.4, 15), (7.4, 6, 48)):
             s += group(limb((0, 0), (0, -h * 0.55), 2.4, 2, BONE, sw=1.1, hatch=False) + limb((0, -h * 0.55), (0.6, -h), 2, 1.3, BONE, sw=1.1, hatch=False), x * 0.45, -4, rot=a)
-        s += blob([(-4, 2), (-4.4, -4), (0, -6), (4, -4), (3.6, 2)], BONE, sh=1, sw=1.2) + brush([(-6.4, 2.4), (0, 4), (6, 2.2)], 1.6, "#e4ff8a")
+        s += blob([(-4, 2), (-4.4, -4), (0, -6), (4, -4), (3.6, 2)], BONE, sh=1, sw=1.2) + brush([(-8.4, -1), (-7.6, 2), (-3.6, 3.6)], 1.3, "#e4ff8a") + brush([(1, 4), (5.4, 3), (7.4, 0.6)], 1.3, "#e4ff8a")
     elif extra == 2:    # half-eaten plate and a bubble skin
         s += poly([(rx * 0.5, -ry * 0.9), (rx * 1.05, -ry * 1.3), (rx * 1.25, -ry * 0.2), (rx * 0.86, ry * 0.1), (rx * 0.7, -ry * 0.35)], PLATE, sh=1.4)
-        s += group(rect(-9, -1.4, 18, 2.8, RUST, sh=0.8), -rx * 0.7, -1, rot=32) + bubble(-rx * 0.1, 1, 3.4)
+        s += group(rect(-9, -1.4, 18, 2.8, RUST, sh=0.8), -rx * 0.7, -1, rot=32)
     return s
 
 
@@ -770,7 +776,29 @@ def missiles():
     return s + rubble(16, 21, 15, 7, 6, size=3.2)
 
 
-BOX = (-46, -70, 92, 92)
+def paint_floor(c, wd, seed, dist):
+    """Optional ground pass, called by maps.bake between paint_ground and paint_road: bolted plates of uneven age."""
+    k = c.w / 1680.0
+    W, H = 112.0, 84.0
+    row = np.floor(c.y / H)
+    x = c.x + np.mod(row, 2) * W * 0.5
+    col = np.floor(x / W)
+    fx, fy = np.mod(x, W), np.mod(c.y, H)
+    ex, ey = np.minimum(fx, W - fx), np.minimum(fy, H - fy)
+    h = np.mod(np.sin(col * 127.1 + row * 311.7 + seed) * 43758.55, 1.0)          # one number per plate
+    c.put((h > 0.80).astype(np.float32), wd["ground"][0], 0.42)
+    c.put((h < 0.14).astype(np.float32), wd["ground"][3], 0.22)
+    worn = np.clip((ink.noise(c.w, c.h, 30 * k, seed + 61) - 0.24) * 9, 0, 1)
+    d = np.minimum(ex, ey)
+    c.put(np.clip((1.5 - np.minimum(fx, fy)) / 0.7 + 0.5, 0, 1) * worn * (np.minimum(fx, fy) > 0.7), wd["ground"][3], 0.55)      # lit edge
+    c.put(np.clip((0.75 - d) / 0.7 + 0.5, 0, 1) * worn, INK, 0.9)
+    c.put(np.clip((1.7 - np.hypot(ex - 7, ey - 7)) / 0.7 + 0.5, 0, 1), INK, 0.8)
+    c.put(np.clip((0.8 - np.hypot(ex - 6.6, ey - 6.6)) / 0.7 + 0.5, 0, 1), wd["ground"][3], 0.9)
+
+
+def _box(up):
+    """View box of a small prop drawn `up` units tall. Keep it tight: maps.py takes the height from it to keep tall things off the road."""
+    return (-46, -up - 8, 92, up + 30)
 
 
 def _p(f, *a):
@@ -779,13 +807,13 @@ def _p(f, *a):
     return g
 
 
-PROPS = [  # (draw function, view box, footprint radius, weight)
-    (leaky_barrels, BOX, 23, 4), (lone_barrel, BOX, 15, 5), (_p(puddle, 3, 22, 9, 1), BOX, 22, 3), (_p(puddle, 14, 25, 9.5, 2), BOX, 25, 3),
-    (_p(puddle, 8, 14, 5.6), BOX, 15, 6), (valve_pipe, BOX, 24, 4), (broken_pipe, BOX, 24, 4), (cowl_vent, BOX, 20, 3), (fan, BOX, 21, 3),
-    (crates, BOX, 21, 4), (robot, BOX, 22, 3), (claw_arm, BOX, 21, 2), (spool, BOX, 22, 3), (sign, BOX, 18, 3), (gears, BOX, 23, 4),
-    (fence, BOX, 26, 3), (lamp, BOX, 22, 3), (barrier, BOX, 24, 4), (hazmat, BOX, 19, 2), (_p(scrap, 1), BOX, 22, 4), (_p(scrap, 2), BOX, 20, 4),
-    (grate, BOX, 17, 5), (_p(floor_plate, 1), BOX, 18, 6), (_p(floor_plate, 4), BOX, 18, 5), (_p(floor_plate, 3), BOX, 18, 5),
-    (_p(cables, 2), BOX, 18, 5), (_p(cables, 5), BOX, 18, 4), (_p(bolts, 1), BOX, 9, 8), (_p(bolts, 6), BOX, 9, 7),
+PROPS = [  # (draw function, view box from its height, footprint radius, weight)
+    (leaky_barrels, _box(29), 23, 4), (lone_barrel, _box(27), 15, 5), (_p(puddle, 3, 22, 9, 1), _box(19), 22, 3), (_p(puddle, 14, 25, 9.5, 2), _box(15), 25, 3),
+    (_p(puddle, 8, 14, 5.6), _box(9), 15, 3), (_p(puddle, 23, 16, 5), _box(8), 16, 3), (valve_pipe, _box(43), 24, 4), (broken_pipe, _box(30), 24, 4), (cowl_vent, _box(59), 20, 3), (fan, _box(14), 21, 3),
+    (crates, _box(24), 21, 4), (robot, _box(50), 22, 3), (claw_arm, _box(54), 21, 2), (spool, _box(36), 22, 3), (sign, _box(49), 18, 3), (gears, _box(33), 23, 4),
+    (fence, _box(43), 26, 3), (lamp, _box(57), 22, 3), (barrier, _box(25), 24, 4), (hazmat, _box(37), 19, 2), (_p(scrap, 1), _box(27), 22, 4), (_p(scrap, 2), _box(22), 20, 4),
+    (grate, _box(11), 17, 5), (_p(floor_plate, 1), _box(19), 18, 6), (_p(floor_plate, 4), _box(10), 18, 5), (_p(floor_plate, 3), _box(19), 18, 5),
+    (_p(cables, 2), _box(9), 18, 5), (_p(cables, 5), _box(13), 18, 4), (_p(bolts, 1), _box(9), 9, 8), (_p(bolts, 6), _box(7), 9, 7),
 ]
 MBOX = (-94, -150, 190, 190)
 LANDMARKS = [(reactor, MBOX, 56), (furnace, MBOX, 52), (crane, MBOX, 56), (acid_tank, MBOX, 54), (missiles, MBOX, 58)]

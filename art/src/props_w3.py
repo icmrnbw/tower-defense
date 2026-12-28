@@ -8,7 +8,7 @@ import random
 import ink
 from ink import (INK, blob, brush, circ, ell, ell_d, eye, flat, glow, group, limb, line, poly, poly_d, poly_s, rect, rivets,
                  shape, skull, smooth_d, tube)
-from props_w2 import clip, taper
+from props_w2 import clip, mark, taper
 
 SNOW = ("#e4f1f7", "#8ca7ba", "#48647d")                 # duller than the road verge
 SNOW_FAR = ("#a9c2d0", "#5f7b91", "#334b61")
@@ -522,11 +522,10 @@ PROPS = [
     (lambda: pine(3, 70), (-34, -84, 68, 102), 16, 7), (lambda: pine(8, 58, 5, (1,)), (-34, -72, 68, 90), 16, 6), (lambda: pine(14, 48, -4, (0, 3)), (-34, -62, 68, 80), 15, 6),
     (bare_pine, (-28, -78, 56, 96), 13, 4), (snapped_pine, (-28, -44, 76, 62), 20, 3), (ice_spikes, (-36, -56, 76, 74), 20, 3), (ice_shards, (-24, -32, 48, 46), 13, 5),
     (frozen_soldier, (-32, -66, 72, 86), 19, 2.4), (frozen_reach, (-46, -58, 84, 78), 22, 2), (rifle_grave, (-22, -50, 44, 68), 12, 2.6), (lambda: cross(0), (-24, -50, 52, 68), 13, 2.4),
-    (lambda: cross(1), (-28, -38, 60, 56), 16, 3), (sled, (-56, -44, 104, 66), 30, 2), (wolf, (-36, -40, 70, 60), 18, 2), (wolf_stake, (-28, -62, 56, 80), 13, 1.2),
-    (mound, (-32, -48, 64, 66), 18, 2), (watch_fire, (-32, -64, 64, 84), 17, 2.6), (dead_fire, (-36, -42, 68, 60), 20, 2), (gauntlet, (-28, -56, 56, 74), 14, 2),
+    (lambda: cross(1), (-28, -38, 64, 56), 16, 3), (sled, (-56, -44, 104, 66), 30, 2), (wolf, (-36, -40, 70, 60), 18, 2), (wolf_stake, (-28, -62, 56, 80), 13, 1.2),
+    (mound, (-32, -48, 64, 66), 18, 2), (watch_fire, (-36, -64, 72, 84), 17, 2.6), (dead_fire, (-36, -42, 68, 60), 20, 2), (gauntlet, (-28, -56, 56, 74), 14, 2),
     (hedgehog, (-42, -44, 88, 62), 24, 3), (field_gun, (-54, -52, 102, 76), 28, 2), (lambda: snow_rock(0), (-26, -30, 52, 48), 15, 5), (lambda: snow_rock(1), (-26, -36, 52, 54), 15, 4),
     (lambda: twigs(1), (-20, -24, 40, 36), 8, 8), (lambda: twigs(4), (-20, -24, 40, 36), 8, 8), (lambda: wind(1), (-24, -16, 48, 30), 6, 8), (lambda: wind(5), (-24, -16, 48, 30), 6, 8), (tracks, (-24, -14, 48, 28), 6, 3),
 ]
-MBOX = (-88, -134, 176, 172)
-LANDMARKS = [(warship, MBOX, 58), (cathedral, MBOX, 58), (knight, MBOX, 52), (bridge, MBOX, 58), (mammoth, MBOX, 60)]
+LANDMARKS = [mark(warship, 58), mark(cathedral, 58), mark(knight, 52), mark(bridge, 58), mark(mammoth, 60)]
 COUNT = 95

@@ -342,6 +342,8 @@ func _end(victory: bool) -> void:
 		return
 	game_over = true
 	won = victory
+	aiming_nuke = false
+	aim_down = false
 	deselect()
 	if victory:
 		Data.record_result(Data.current_level, stars())
@@ -398,8 +400,8 @@ func _update_world(delta: float) -> void:
 			pools.remove_at(i)
 			continue
 		var hit := {"damage": p["dps"] * delta, "type": p["type"], "max_pct": float(p.get("pct", 0.0)) * delta, "soft": true}
-		if p["type"] == "poison":
-			hit["shred"] = 0.25
+		if p["shred"] > 0.0:
+			hit["shred"] = p["shred"]
 		for e in enemies_near(p["pos"], p["radius"]):
 			if not e.flying and e.hittable_by_area():
 				apply_hit(e, hit)
@@ -534,9 +536,13 @@ func spawn_projectile(tower: Tower, target: Enemy, volley_index: int, with_pool:
 	p.style = "pierce" if p.pierce > 0 else style
 	if with_pool:
 		p.pool = {"dps": float(tower.stat("pool_dps")) * tower.damage_mult * tower.node_bonus, "radius": float(tower.stat("pool_radius", 40.0)),
-				"duration": float(tower.stat("pool_duration", 3.0)), "type": String(tower.def["damage_type"])}
+				"duration": float(tower.stat("pool_duration", 3.0)), "type": String(tower.def["damage_type"]), "shred": float(tower.stat("shred", 0.0))}
 	p.position = tower.muzzle(tower.shot_index + volley_index)
 	var dir := (target.center() - p.position).normalized()
+	if p.pierce > 0:  # a long barrel can reach past a close target: keep the spear flying outward
+		var pivot: Vector2 = tower.position + tower.pivot()
+		dir = (target.center() - pivot).normalized()
+		p.position = pivot + dir * minf(pivot.distance_to(p.position), maxf(pivot.distance_to(target.center()) - 20.0, 0.0))
 	if style == "missile":
 		dir = dir.rotated((volley_index % 2 * 2 - 1) * (0.6 + 0.15 * volley_index))
 	p.direction = dir
@@ -568,8 +574,8 @@ func _launch_warhead(tower: Tower, target: Enemy, volley_index: int) -> void:
 	spawn_fx("smoke", n.start + Vector2(14, 18), 1.1)
 
 
-func spawn_pool(pos: Vector2, radius: float, dps: float, duration: float, dtype: String, pct: float = 0.0) -> void:
-	pools.append({"pos": pos, "radius": radius, "dps": dps, "time": duration, "max_time": duration, "type": dtype, "pct": pct, "seed": randf() * 5.0})
+func spawn_pool(pos: Vector2, radius: float, dps: float, duration: float, dtype: String, pct: float = 0.0, shred: float = 0.0) -> void:
+	pools.append({"pos": pos, "radius": radius, "dps": dps, "time": duration, "max_time": duration, "type": dtype, "pct": pct, "shred": shred, "seed": randf() * 5.0})
 
 
 # ---------------------------------------------------------------- effects
@@ -640,6 +646,9 @@ func _charge_nuke(kill_gold: int) -> void:
 func toggle_nuke_aim() -> void:
 	if game_over or (not aiming_nuke and nuke_charge < 1.0):
 		return
+	if get_tree().paused and not aiming_nuke:
+		hud.flash("Resume the battle to aim the nuke")
+		return
 	aiming_nuke = not aiming_nuke
 	aim_down = false
 	if aiming_nuke:
@@ -703,6 +712,7 @@ func build(pad: int, tower_id: String) -> bool:
 	var near := ground_spot_near(t.position)
 	t.aim = (near[0].sample_baked(near[2]) - t.position).angle()
 	tower_layer.add_child(t)
+	_update_buffs()  # before the menu shows the numbers
 	pad_towers[pad] = t
 	gold -= cost
 	changed.emit()
@@ -778,7 +788,10 @@ func _aim_input(event: InputEvent) -> void:
 		if event.pressed:
 			aim_down = true
 		elif aim_down:
-			launch_strike(aim_pos)
+			if event.canceled or hud.nuke_button.get_global_rect().has_point(event.position):  # slid onto CANCEL
+				toggle_nuke_aim()
+			else:
+				launch_strike(aim_pos)
 		get_viewport().set_input_as_handled()
 
 

@@ -36,7 +36,8 @@ func _ready() -> void:
 
 	var logo := Comic.image(Comic.tex("res://art/ui/logo.png"), 0)
 	logo.custom_minimum_size = Vector2(440, 176)
-	logo.position = Vector2(12, 2)
+	var side := Comic.notch(get_viewport_rect().size)
+	logo.position = Vector2(12 + side.x, 2)
 	logo.size = logo.custom_minimum_size
 	root.add_child(logo)
 
@@ -52,6 +53,8 @@ func _ready() -> void:
 	root.add_child(tag)
 	tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
 	tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	tag.offset_left -= side.y
+	tag.offset_right -= side.y
 
 	tabs = HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 18)
@@ -79,6 +82,11 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			_screenshot(arg.get_slice("=", 1))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		get_tree().quit()
 
 
 ## Screenshot mode for docs: `-- --shots=DIR` saves the world map and quits.
@@ -188,7 +196,7 @@ class LevelPanel extends Control:
 		draw_colored_polygon(_grown(7.0), Comic.INK)
 		draw_colored_polygon(_grown(4.0), frame)
 		draw_colored_polygon(_grown(0.5), Comic.INK)
-		var uv := PackedVector2Array([Vector2(0.03, 0.05), Vector2(0.97, 0.05), Vector2(0.97, 0.95), Vector2(0.03, 0.95)])
+		var uv := PackedVector2Array([Vector2(0.12, 0.03), Vector2(0.88, 0.03), Vector2(0.88, 0.97), Vector2(0.12, 0.97)])
 		var tint := Color.WHITE if open else Color(0.24, 0.22, 0.27)
 		draw_polygon(_grown(-3.0), PackedColorArray([tint, tint, tint, tint]), uv, picture)
 		if boss:

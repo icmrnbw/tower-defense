@@ -7,7 +7,7 @@ A 2D arcade tower defense game for Android / Google Play, built with **Godot 4.4
 - Art generators: [art/README.md](art/README.md)
 - Game project: [`game/`](game/) (open `game/project.godot` in Godot 4.4+)
 
-![Nuke](docs/screenshots/nuke.png)
+![Nuke](docs/screenshots/nuke.jpg)
 
 ## Current state: full content in the dark comic style
 
@@ -21,7 +21,7 @@ A 2D arcade tower defense game for Android / Google Play, built with **Godot 4.4
 - **13 enemies and 10 bosses**, all rigged and animated: walk cycles, flapping, casting, burrowing, and a different death for bolts, blasts, nukes, acid, fire, lightning and frost. A boss stands on every level ending in 5 or 0, each testing a different tactic.
 - **Balance:** a heuristic bot plays every level headless and `tools/balance.py` tunes each level's enemy HP until the bot wins while losing some lives.
 
-Not built yet (from the GDD): tower loadout limit, research tree, hero abilities, conveyor belts, Veteran and Endless modes.
+Not built yet (from the GDD): tower loadout limit, research tree, conveyor belts, Veteran and Endless modes.
 
 ## Where things live
 
@@ -64,13 +64,13 @@ Staged battle with screenshots (needs a display, e.g. `xvfb-run`); all options a
 cd game && godot --rendering-driver opengl3 --fixed-fps 30 res://scenes/main.tscn -- --level=level_05 --showcase --towers=silo:4b@3,venom:5b@5 --enemies=brute*8 --nuke_at=4 --shot_times=4,5,6 --quit_at=8 --shots=/tmp/shots
 ```
 
-![Upgrades](docs/screenshots/upgrade.png)
-![Acid](docs/screenshots/acid.png)
-![World map](docs/screenshots/menu.png)
+![Upgrades](docs/screenshots/upgrade.jpg)
+![Acid](docs/screenshots/acid.jpg)
+![World map](docs/screenshots/menu.jpg)
 
 ## Download
 
-The latest debug build is [apk/bastion-lanes-debug.apk](apk/bastion-lanes-debug.apk). Uninstall any earlier build first (each build machine signs with a different debug key).
+The latest test build is [apk/bastion-lanes-debug.apk](apk/bastion-lanes-debug.apk), signed with a throwaway key. Uninstall any earlier build first (each build machine signs with a different debug key).
 
 ## Building the Android APK
 
@@ -79,3 +79,5 @@ The latest debug build is [apk/bastion-lanes-debug.apk](apk/bastion-lanes-debug.
 ```
 cd game && godot --headless --export-debug "Android" ../build/bastion-lanes-debug.apk
 ```
+
+The committed build uses `--export-release` signed with a test key: it runs faster and stays under GitHub's 100 MB file limit. Textures are stored lossy for the same reason (`importer_defaults` in `project.godot`; maps get their own setting from `art/src/maps.py`).

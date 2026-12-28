@@ -114,6 +114,7 @@ func hits_ground() -> bool:
 func cycle_target_mode() -> void:
 	target_mode = TARGET_MODES[(TARGET_MODES.find(target_mode) + 1) % TARGET_MODES.size()]
 	locked = null
+	beam_target = null
 
 
 func disable(duration: float, c: Color) -> void:
@@ -247,15 +248,19 @@ func _find_target() -> Enemy:
 
 func _fire_projectiles(target: Enemy) -> void:
 	var volley := int(stat("volley", 1))
-	var targets: Array = [target] if volley == 1 else _sorted_targets()
+	var targets: Array = [target]
+	if volley > 1:  # the locked target first, the rest of the volley on the next best ones
+		var others := _sorted_targets()
+		others.erase(target)
+		targets.append_array(others)
 	var spawn_pool := float(stat("pool_dps", 0.0)) > 0.0 and pool_timer <= 0.0
 	if spawn_pool:
 		pool_timer = float(stat("pool_interval", 1.0))
 	for i in volley:
 		var t: Enemy = targets[i % targets.size()]
 		game.spawn_projectile(self, t, i, spawn_pool and i == 0)
-	_shot()
 	_muzzle_fx()
+	_shot()
 
 
 func _shot() -> void:
@@ -265,8 +270,12 @@ func _shot() -> void:
 
 
 func _aim_at(target: Enemy) -> float:
-	var from := position + (rig.turret.pivot if rig and rig.turret else Vector2(0, -24))
-	return (target.center() - from).angle()
+	return (target.center() - position - pivot()).angle()
+
+
+## The point the gun turns around, relative to the tower.
+func pivot() -> Vector2:
+	return rig.turret.pivot if rig and rig.turret else Vector2(0, -24)
 
 
 func _muzzle_fx() -> void:
@@ -326,11 +335,12 @@ func _fire_chain(target: Enemy) -> void:
 func _fire_cone(target: Enemy) -> void:
 	fire_time = 0.35
 	_shot()
+	var toward := (target.position - position).angle()  # on the ground, like the other enemies below
 	var half := float(stat("cone", 0.6)) * 0.5
 	var hit := make_hit(damage())
 	for e in _enemies_in_range():
 		var dir := e.position - position
-		if absf(angle_difference(aim, dir.angle())) <= half + atan2(e.radius, maxf(dir.length(), 1.0)):
+		if absf(angle_difference(toward, dir.angle())) <= half + atan2(e.radius, maxf(dir.length(), 1.0)):
 			game.apply_hit(e, hit)
 	if float(stat("pool_dps", 0.0)) > 0.0 and pool_timer <= 0.0:
 		pool_timer = float(stat("pool_interval", 1.5))

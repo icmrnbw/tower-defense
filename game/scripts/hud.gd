@@ -68,11 +68,29 @@ func setup(game_ref: Node) -> void:
 	_level_intro()
 
 
+## The Back button of the phone: closes what is open, then pauses. Never leaves a battle by accident.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST or game == null:
+		return
+	if game.aiming_nuke:
+		game.toggle_nuke_aim()
+	elif end_panel:
+		game.go_to_menu()
+	elif game.selected_pad >= 0:
+		game.deselect()
+	else:
+		_on_pause()
+
+
 ## Bottom left, unless a build pad lies under it on this map and screen.
 func place_nuke_button() -> void:
 	var view := root.get_viewport_rect().size
 	var s := nuke_button.size
-	var spots := [Vector2(10, view.y - s.y - 10), view - s - Vector2(10, 10), Vector2(10, 74), Vector2(view.x - s.x - 10, 74), Vector2(10, view.y * 0.5)]
+	var side := Comic.notch(view)
+	var left := 10.0 + side.x
+	var right := view.x - s.x - 10.0 - side.y
+	var low := view.y - s.y - 10.0
+	var spots := [Vector2(left, low), Vector2(right, low), Vector2(left, 74), Vector2(right, 74), Vector2(left, view.y * 0.5)]
 	for at in spots:
 		var free := true
 		for p in game.pads:
@@ -163,6 +181,9 @@ func _build_top_bar() -> void:
 	row.add_theme_constant_override("separation", 16)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row)
+	var side := Comic.notch(root.get_viewport_rect().size)
+	row.offset_left += side.x
+	row.offset_right -= side.y
 	row.add_child(_button("", func(): game.go_to_menu(), 62, "btn", "map"))
 	var gold := _tag("gold", Comic.GOLD, 124)
 	gold_label = gold[1]
@@ -307,7 +328,7 @@ func refresh() -> void:
 	wave_label.text = "%d/%d" % [maxi(game.wave_index + 1, 0), game.wave_count()]
 	var pad: int = game.selected_pad
 	var t: Tower = game.tower_at(pad)
-	var key := "" if pad < 0 else "%d:%s:%s" % [pad, t.state if t else "-", t.target_mode if t else ""]
+	var key := "" if pad < 0 else "%d:%s:%s:%d" % [pad, t.state if t else "-", t.target_mode if t else "", game.sell_value(t) if t else 0]
 	if key != _menu_key:
 		_menu_key = key
 		_rebuild_menus(pad, t)
@@ -390,6 +411,9 @@ func _fill_upgrade_menu(pad: int, t: Tower) -> void:
 			refresh(), 134, "btn", "target")
 		aim.add_theme_font_size_override("font_size", 19)
 		actions.add_child(aim)
+		var gap := Control.new()  # keeps SELL away from the button that is tapped again and again
+		gap.custom_minimum_size.x = 14
+		actions.add_child(gap)
 	var sell := _button("+%d" % game.sell_value(t), func(): game.sell(pad), 100, "btn", "sell")
 	sell.add_theme_font_size_override("font_size", 19)
 	actions.add_child(sell)
@@ -461,7 +485,7 @@ func _place(panel: PanelContainer, pad: int) -> void:
 	var k: float = game.world.scale.y
 	var pos := screen + Vector2(-panel.size.x * 0.5, 50.0 * k)
 	if pos.y + panel.size.y > view.y - 6:
-		pos.y = screen.y - 96.0 * k - panel.size.y
+		pos.y = screen.y - (96.0 if game.tower_at(pad) else 44.0) * k - panel.size.y
 	if pos.y < 64.0:  # no room above or below: sit beside the pad
 		pos.y = clampf(screen.y - panel.size.y * 0.5, 66.0, view.y - panel.size.y - 6.0)
 		pos.x = screen.x + 60.0 * k if screen.x < view.x * 0.5 else screen.x - 60.0 * k - panel.size.x

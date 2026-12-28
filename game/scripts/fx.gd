@@ -23,6 +23,7 @@ static func make_sheet(sheet_name: String, pos: Vector2, scale_by: float = 1.0, 
 	fx.size = scale_by
 	fx.color = tint
 	fx.delay = wait
+	fx.visible = wait <= 0.0
 	fx.life = Comic.duration(sheet_name)
 	return fx
 
@@ -58,6 +59,7 @@ static func make_word(word: String, pos: Vector2, width: float, wait: float = 0.
 	fx.rotation = randf_range(-0.16, 0.16)
 	fx.life = 0.75
 	fx.delay = wait
+	fx.visible = wait <= 0.0
 	return fx
 
 

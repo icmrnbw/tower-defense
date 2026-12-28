@@ -39,7 +39,7 @@ WORLDS = {
     4: dict(ground=("#15171d", "#262a33", "#383d49", "#4a505e"), road=("#3b3a38", "#6e6b64", "#928e84"),
             pad=("#8d929c", "#4d535d", "#24272e"), accent="#f2b90f", style="metal"),
     5: dict(ground=("#130c1f", "#25173d", "#382458", "#4d3375"), road=("#3f3054", "#75618f", "#a08bbd"),
-            pad=("#8f7cae", "#54426f", "#241a33"), accent="#b04ef0", style="rune"),
+            pad=("#a896c8", "#6b578a", "#2b203c"), accent="#b04ef0", style="rune"),
 }
 
 
@@ -175,7 +175,9 @@ def paint_road(c, wd, seed, dist):
 
 def _cracks(c, seed, cell, thr):
     n = fbm(c.w, c.h, cell * K, seed, 3)
-    return edge((thr - np.abs(n - 0.5)) * 110)
+    gy, gx = np.gradient(n)
+    slope = np.hypot(gx, gy) * K + 1e-6                          # even line width, no smears where the noise is flat
+    return edge(thr * 150 - np.abs(n - 0.5) / slope) * edge((slope - 0.0012) * 4000)
 
 
 def road_dirt(c, wd, seed, dist, s, inside):
@@ -184,8 +186,9 @@ def road_dirt(c, wd, seed, dist, s, inside):
 
 def road_sand(c, wd, seed, dist, s, inside):
     n = noise(c.w, c.h, 40 * K, seed + 31)
-    ripples = np.abs(np.mod(c.y + c.x * 0.25 + (n - 0.5) * 34, 9.0) - 4.5)
-    c.put(inside * edge(0.7 - ripples) * edge((noise(c.w, c.h, 60 * K, seed + 32) - 0.52) * 60), wd["road"][0], 0.7)
+    ripples = np.abs(np.mod(c.y + c.x * 0.25 + (n - 0.5) * 20, 7.0) - 3.5)
+    patchy = edge((noise(c.w, c.h, 34 * K, seed + 32) - 0.66) * 40) * edge((noise(c.w, c.h, 9 * K, seed + 33) - 0.4) * 20)
+    c.put(inside * edge(0.7 - ripples) * patchy, wd["road"][0], 0.7)
 
 
 def road_snow(c, wd, seed, dist, s, inside):
@@ -299,31 +302,43 @@ def place_props(c, level, world, seed, paths_d, pads):
     rng = random.Random(seed)
     items = []  # (y, sprite, x, y)
 
-    def free(x, y, r):
+    ice = level["modifiers"].get("ice", [])
+
+    def free(x, y, r, tall=0):
         ix, iy = int((x - VIEW[0]) * K), int((y - VIEW[1]) * K)
         if not (0 <= ix < c.w and 0 <= iy < c.h) or paths_d[iy, ix] < ROAD_HALF + 5 + r:
             return False
+        for up in range(16, int(tall * 0.8), 16):                # a tall sprite must not hang over the road or a pad behind it
+            if paths_d[max(0, int((y - up - VIEW[1]) * K)), ix] < ROAD_HALF + r * 0.5:
+                return False
+            if any(math.hypot(x - px, y - up - py) < 26 + r * 0.6 for px, py in pads):
+                return False
+        if any(math.hypot(x - z[0], y - z[1]) < z[2] + r for z in ice):
+            return False
         if any(math.hypot(x - px, (y - py)) < 34 + r for px, py in pads):
             return False
-        return all(math.hypot(x - ox, y - oy) > (r + orad) * 0.92 for ox, oy, orad in placed)
+        return all(math.hypot(x - ox, y - oy) > (r + orad) * 0.92 for ox, oy, orad in placed + blocked)
 
     k = getattr(mod, "SCALE", 1.0)
     props, landmarks = [scaled(e, k) for e in mod.PROPS], [scaled(e, k * 1.1) for e in mod.LANDMARKS]
-    placed = []
+    placed, blocked = [], []
     # one landmark in the roomiest free spot
     marks = sprites(f"marks{world}", [(f(), box) for f, box, _ in landmarks])
     pick = (level["number"] - 1) % len(landmarks)
     _, box, rad = landmarks[pick]
     best, best_d = None, 0
-    for _ in range(1500):
-        x, y = rng.uniform(40, 1240), rng.uniform(130, 690)
-        if free(x, y, rad):
+    for step in range(2600):
+        if step >= 1500 and best:
+            break
+        x, y = rng.uniform(95, 1185), rng.uniform(190 if step < 1500 else 150, 700)
+        if free(x, y, rad, 100):
             ix, iy = int((x - VIEW[0]) * K), int((y - VIEW[1]) * K)
             room = min([paths_d[iy, ix]] + [math.hypot(x - px, y - py) for px, py in pads])
             if room > best_d:
                 best, best_d = (x, y), room
     if best:
         placed.append((*best, rad))
+        blocked = [(best[0], best[1] - 55, 0.8 * rad), (best[0], best[1] - 105, 0.6 * rad)]  # nothing may peek over it
         items.append((best[1], marks[pick], best[0] + box[0], best[1] + box[1]))
     spr = sprites(f"props{world}", [(f(), box) for f, box, _, _ in props])
     weights = [w for _, _, _, w in props]
@@ -334,7 +349,7 @@ def place_props(c, level, world, seed, paths_d, pads):
         i = rng.choices(range(len(spr)), weights)[0]
         _, box, r, _ = props[i]
         x, y = rng.uniform(VIEW[0] + 10, VIEW[0] + VIEW[2] - 10), rng.uniform(60, VIEW[1] + VIEW[3] - 10)
-        if free(x, y, r):
+        if free(x, y, r, -box[1] - 8):
             placed.append((x, y, r))
             im = spr[i]
             if rng.random() < 0.5 and getattr(mod, "FLIP", True):
@@ -363,6 +378,7 @@ def bake(n):
     c = Canvas()
     d = path_distance(c, level["paths"])
     paint_ground(c, wd, seed, d)
+    getattr(load_props(world), "paint_floor", lambda *_: None)(c, wd, seed, d)
     paint_road(c, wd, seed, d)
     for z in level["modifiers"].get("ice", []):
         paint_ice(c, z, seed)
@@ -379,7 +395,19 @@ def bake(n):
     x0, y0 = int((0 - VIEW[0]) * K), int((64 - VIEW[1]) * K)
     crop = im.crop((x0, y0, x0 + int(1280 * K), y0 + int(656 * K)))
     crop.resize((400, 205), Image.LANCZOS).save(os.path.join(OUT, "thumbs", "level_%02d.webp" % n), quality=84, method=6)
+    for sub in ("", "thumbs"):
+        import_lossy(os.path.join(OUT, sub, "level_%02d.webp" % n))
     return n
+
+
+def import_lossy(path):
+    """Godot keeps textures lossless unless told otherwise; 50 maps would add 170 MB to the app."""
+    path += ".import"
+    if not os.path.exists(path):
+        text = '[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\ncompress/mode=1\ncompress/lossy_quality=0.78\nmipmaps/generate=true\n'
+    else:
+        text = open(path).read().replace("compress/mode=0", "compress/mode=1").replace("compress/lossy_quality=0.7\n", "compress/lossy_quality=0.78\n")
+    open(path, "w").write(text)
 
 
 def paint_ice(c, z, seed):

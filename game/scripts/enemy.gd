@@ -264,7 +264,7 @@ func _update_abilities(delta: float) -> void:
 				burrowed_time = float(d["duration"])
 			"burrow_jump":
 				burrowed_time = float(d["duration"])
-				progress = minf(progress + float(d["jump"]), path_length - 40.0)
+				progress = maxf(progress, minf(progress + float(d["jump"]), path_length - GATE - 40.0))
 			"heal":
 				for e in game.enemies_near(position, float(d["radius"])):
 					if e != self and not e.is_boss:
@@ -472,7 +472,23 @@ func _draw_rig() -> void:
 	var dark := _darkness()
 	if dark > 0.0:
 		overlay = Color(Comic.INK, dark)
+	if rig.style == "worm":
+		rig.trail = worm_trail()
 	rig.draw(self, base, walk_phase, anim, clampf(cast_time / 0.25, 0.0, 1.0), Color(1, 1, 1, alpha), overlay)
+
+
+## The road behind a worm's head, in rig units; parts still inside the spawn tunnel are INF.
+func worm_trail() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var sc := rig.unit_scale(radius)
+	for i in rig.worm_length() + 2:
+		var at := progress - i * rig.worm_spacing() * sc
+		if at < (TUNNEL if from_tunnel else 0.0) and i > 0:
+			out.append(Vector2.INF)
+			continue
+		var d := curve.sample_baked(maxf(at, 0.0)) - position
+		out.append(Vector2(d.x * flip, d.y) / sc)
+	return out
 
 
 ## 1 inside the spawn tunnel and in the bastion gate, 0 out in the open.

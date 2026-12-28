@@ -74,15 +74,17 @@ func _process(delta: float) -> void:
 
 func _process_pierce(delta: float) -> void:
 	var step := speed * delta
+	var from := position
 	position += direction * step
 	_heading = direction.angle()
 	travel_left -= step
-	for e in game.enemies_near(position, 60.0):
+	for e in game.enemies_near((from + position) * 0.5, 60.0 + step * 0.5):
 		if not e.targetable() or _hit.has(e.get_instance_id()):
 			continue
 		if (e.flying and not hits_air) or (not e.flying and not hits_ground):
 			continue
-		if position.distance_to(e.center()) <= e.radius + 14.0:
+		var c: Vector2 = e.center()  # the whole step counts: at x3 speed a spear covers 50 px per frame
+		if Geometry2D.get_closest_point_to_segment(c, from, position).distance_to(c) <= e.radius + 14.0:
 			_hit[e.get_instance_id()] = true
 			game.spawn_fx("hit", e.center(), 0.9)
 			game.apply_hit(e, hit)
@@ -115,7 +117,7 @@ func _impact() -> void:
 		game.apply_hit(target, hit)
 		game.spawn_fx("hit", target_pos, 1.15 if style == "rail" else 0.6)
 	if not pool.is_empty():
-		game.spawn_pool(target_pos, float(pool.get("radius", 40.0)), pool["dps"], pool["duration"], pool["type"])
+		game.spawn_pool(target_pos, float(pool.get("radius", 40.0)), pool["dps"], pool["duration"], pool["type"], 0.0, pool["shred"])
 	queue_free()
 
 

@@ -1,71 +1,67 @@
 {
  "worlds": [
   {
-   "name": "Verdant Vale",
-   "accent": "#9be37a",
-   "menu_color": "#2c4a2a"
+   "name": "Dead Vale",
+   "accent": "#9fb84a"
   },
   {
-   "name": "Scorched Dunes",
-   "accent": "#ffcf6a",
-   "menu_color": "#4a3420"
+   "name": "Bone Dunes",
+   "accent": "#e0a24a"
   },
   {
-   "name": "Frostpeak",
-   "accent": "#a8e8ff",
-   "menu_color": "#22344a"
+   "name": "Frozen Graves",
+   "accent": "#8fd0ea"
   },
   {
-   "name": "Neon Foundry",
-   "accent": "#ff5ad8",
-   "menu_color": "#1a1424"
+   "name": "Black Foundry",
+   "accent": "#ff7a3a"
   },
   {
    "name": "Void Rift",
-   "accent": "#c89bff",
-   "menu_color": "#120a1e"
+   "accent": "#b47aff"
   }
  ],
  "levels": [
   {
    "id": "level_01",
-   "name": "First Steps",
+   "name": "Bad Harvest",
    "number": 1,
    "world": 1
   },
   {
    "id": "level_02",
-   "name": "Quick Feet",
+   "name": "Wolf Hour",
    "number": 2,
    "world": 1
   },
   {
    "id": "level_03",
-   "name": "Winding Brook",
+   "name": "Black Brook",
    "number": 3,
    "world": 1
   },
   {
    "id": "level_04",
-   "name": "Swarm Meadow",
+   "name": "Imp Meadow",
    "number": 4,
    "world": 1
   },
   {
    "id": "level_05",
-   "name": "Beetle Hollow",
+   "name": "Scarab Hollow",
    "number": 5,
-   "world": 1
+   "world": 1,
+   "boss": "iron_beetle"
   },
   {
    "id": "level_06",
-   "name": "Twin Trails",
+   "name": "Twin Graves",
    "number": 6,
    "world": 1
   },
   {
    "id": "level_07",
-   "name": "Wings Over Vale",
+   "name": "Wings Over the Vale",
    "number": 7,
    "world": 1
   },
@@ -77,7 +73,7 @@
   },
   {
    "id": "level_09",
-   "name": "Crossroads",
+   "name": "Gallows Cross",
    "number": 9,
    "world": 1
   },
@@ -85,11 +81,12 @@
    "id": "level_10",
    "name": "Thornback's Lair",
    "number": 10,
-   "world": 1
+   "world": 1,
+   "boss": "thornback"
   },
   {
    "id": "level_11",
-   "name": "Long Caravan",
+   "name": "Last Caravan",
    "number": 11,
    "world": 2
   },
@@ -107,7 +104,7 @@
   },
   {
    "id": "level_14",
-   "name": "Oasis Gate",
+   "name": "Dry Oasis",
    "number": 14,
    "world": 2
   },
@@ -115,11 +112,12 @@
    "id": "level_15",
    "name": "Sandwyrm Pit",
    "number": 15,
-   "world": 2
+   "world": 2,
+   "boss": "sandwyrm"
   },
   {
    "id": "level_16",
-   "name": "Sky Raiders",
+   "name": "Vulture Sky",
    "number": 16,
    "world": 2
   },
@@ -145,7 +143,8 @@
    "id": "level_20",
    "name": "Colossus Court",
    "number": 20,
-   "world": 2
+   "world": 2,
+   "boss": "pharaoh"
   },
   {
    "id": "level_21",
@@ -175,7 +174,8 @@
    "id": "level_25",
    "name": "Wraith Hollow",
    "number": 25,
-   "world": 3
+   "world": 3,
+   "boss": "frost_wraith"
   },
   {
    "id": "level_26",
@@ -205,7 +205,8 @@
    "id": "level_30",
    "name": "Titan's Throne",
    "number": 30,
-   "world": 3
+   "world": 3,
+   "boss": "glacier_titan"
   },
   {
    "id": "level_31",
@@ -235,7 +236,8 @@
    "id": "level_35",
    "name": "Overclock",
    "number": 35,
-   "world": 4
+   "world": 4,
+   "boss": "overclock_mech"
   },
   {
    "id": "level_36",
@@ -245,7 +247,7 @@
   },
   {
    "id": "level_37",
-   "name": "Gunship Bay",
+   "name": "Wyvern Bay",
    "number": 37,
    "world": 4
   },
@@ -263,9 +265,10 @@
   },
   {
    "id": "level_40",
-   "name": "The Dreadnought",
+   "name": "The Iron Dragon",
    "number": 40,
-   "world": 4
+   "world": 4,
+   "boss": "dreadnought"
   },
   {
    "id": "level_41",
@@ -295,7 +298,8 @@
    "id": "level_45",
    "name": "Stalker's Edge",
    "number": 45,
-   "world": 5
+   "world": 5,
+   "boss": "rift_stalker"
   },
   {
    "id": "level_46",
@@ -325,7 +329,8 @@
    "id": "level_50",
    "name": "The Void Sovereign",
    "number": 50,
-   "world": 5
+   "world": 5,
+   "boss": "void_sovereign"
   }
  ]
 }
