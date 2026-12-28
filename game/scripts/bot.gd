@@ -4,10 +4,10 @@ extends RefCounted
 ## heuristics; "none" builds nothing (must lose).
 ## Usage: godot --headless --fixed-fps 60 res://scenes/main.tscn -- --level=level_07 --autotest=auto
 
-const COMPOSITION := ["bolt", "cannon", "tesla", "inferno", "frost", "venom", "railgun", "prism"]
+const COMPOSITION := ["bolt", "cannon", "venom", "tesla", "silo", "inferno", "frost", "railgun", "prism"]
 const AIR_CAPABLE := ["bolt", "tesla", "railgun", "skyhunter", "prism"]
 const BRANCH := {"bolt": "a", "cannon": "a", "frost": "a", "tesla": "a", "railgun": "a", "inferno": "a",
-		"skyhunter": "b", "venom": "b", "amplifier": "a", "prism": "b"}
+		"skyhunter": "b", "silo": "b", "venom": "b", "amplifier": "a", "prism": "b"}
 
 var game: Node
 var strategy := ""
@@ -39,6 +39,8 @@ func _init(game_ref: Node, strategy_name: String) -> void:
 			var d: Dictionary = Data.enemies[g["enemy"]]
 			needs_air = needs_air or d.get("flying", false)
 			needs_reveal = needs_reveal or d.get("stealth", false)
+	if shot_dir == "" and DisplayServer.get_name() == "headless" and not "--draw" in OS.get_cmdline_user_args():
+		game.world.visible = false  # nobody is watching: skip all drawing code
 	_compute_coverage()
 
 
@@ -94,6 +96,7 @@ func tick(delta: float) -> void:
 	if timer > 0.0:
 		return
 	timer = 0.4
+	_use_nuke()
 	if strategy == "none":
 		if game.wave_index < 0:
 			game.call_next_wave()
@@ -113,6 +116,23 @@ func _select_best_tower() -> void:
 			best = t
 	if best != null:
 		game.select_pad(best.pad_index)
+
+
+## Drops the player's nuke on the best crowd once it is charged: many enemies, or some about to leak.
+func _use_nuke() -> void:
+	if game.nuke_charge < 1.0 or game.wave_index < 0:
+		return
+	var best := Vector2.ZERO
+	var best_score := 0.0
+	for e in game.get_tree().get_nodes_in_group("enemies"):
+		var score := 0.0
+		for o in game.enemies_near(e.position, game.STRIKE_RADIUS * 0.8):
+			score += minf(o.hp / o.hp_mult / 40.0, 6.0) * (0.5 + 1.5 * o.progress_ratio())
+		if score > best_score:
+			best_score = score
+			best = e.position
+	if best_score >= 7.0:
+		game.launch_strike(best)
 
 
 func _tower_count() -> int:

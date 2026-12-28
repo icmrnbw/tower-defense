@@ -10,6 +10,7 @@ const page = await browser.newPage({ viewport: { width: 64, height: 64 } });
 for (const j of jobs) {
   await page.setViewportSize({ width: j.w, height: j.h });
   await page.setContent(`<html><body style="margin:0;background:transparent">${readFileSync(j.svg, 'utf8')}</body></html>`);
+  await page.evaluate(() => document.fonts.ready.then(() => 1));
   await page.screenshot({ path: j.png, omitBackground: true, clip: { x: 0, y: 0, width: j.w, height: j.h } });
 }
 await browser.close();

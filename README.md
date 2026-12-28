@@ -3,20 +3,23 @@
 A 2D arcade tower defense game for Android / Google Play, built with **Godot 4.4** (GDScript).
 
 - Design: [docs/GDD.md](docs/GDD.md)
-- Tower art prompts: [docs/art/tower-prompts.md](docs/art/tower-prompts.md)
+- Art style: [docs/comic-style.md](docs/comic-style.md)
+- Art generators: [art/README.md](art/README.md)
 - Game project: [`game/`](game/) (open `game/project.godot` in Godot 4.4+)
 
-## Current state: full content build (step 3 of 4)
+![Nuke](docs/screenshots/nuke.png)
 
-- **Campaign:** 50 levels in 5 worlds (Verdant Vale, Scorched Dunes, Frostpeak, Neon Foundry, Void Rift), world map with unlocks and saved stars.
+## Current state: full content in the dark comic style
+
+- **Look:** one grim, hand-inked comic. Solid blacks, hatching, dirty colours, KA-BOOM lettering, baked battlefields, comic-page menus.
+- **Campaign:** 50 levels in 5 worlds (Dead Vale, Bone Dunes, Frozen Graves, Black Foundry, Void Rift), world map with unlocks and saved stars.
 - **Layouts:** single lanes, long loops, forks, merging spawns, parallel lanes (2 and 3), crossing lanes, four-gate crossings, and air routes.
 - **World mechanics:** sandstorms shrink tower range (World 2), ice patches speed enemies up (World 3), power-node pads give +25% damage (World 4), rifts teleport enemies between lanes (World 5). Worlds 2 and 3 also bring fire and frost resistant enemies.
-- **10 towers**, each with 5 levels and a branch choice at level 4: Bolt, Cannon, Frost Spire, Tesla Coil, Railgun, Inferno, Skyhunter, Venom Spore, Amplifier, Prism Laser. Towers unlock as the campaign goes on (see `unlock` in `towers.json`).
-- **13 enemies:** armored, shielded, flying, healers, splitters, regenerators, stealth, burrowers and elite Wardens.
-- **10 bosses** on every level ending in 5 or 0, each testing a different tactic (hardening shell, armor shedding, burrowing, summoning, tower freezing, splitting titan, EMP, flying carrier, lane teleporting, and a 3-phase final boss).
+- **11 towers**, each with 5 levels and a branch choice at level 4, 7 looks per tower: Bolt, Cannon, Acid Vat, Frost Spire, Nuke Silo, Tesla Coil, Railgun, Inferno, Skyhunter, Amplifier, Prism Laser. Towers unlock as the campaign goes on (see `unlock` in `towers.json`).
+- **Nuclear weapons:** the Nuke Silo tower (MIRV or Tsar Bomb at level 4) and the player's own Nuke, charged by kills and dropped anywhere on the map. Both leave radiation.
+- **Puddles:** acid, lava and radiation stay on the road and hurt whatever walks through them.
+- **13 enemies and 10 bosses**, all rigged and animated: walk cycles, flapping, casting, burrowing, and a different death for bolts, blasts, nukes, acid, fire, lightning and frost. A boss stands on every level ending in 5 or 0, each testing a different tactic.
 - **Balance:** a heuristic bot plays every level headless and `tools/balance.py` tunes each level's enemy HP until the bot wins while losing some lives.
-- **Art:** towers use sprites from `art/` when available (Bolt so far, via `game/tools/sync_art.sh`), otherwise code-drawn placeholders. The Bolt crossbow is split into parts: the turret turns to track its target and the bow string draws back and snaps on every shot.
-- **Monsters:** every enemy is a rigged, animated fantasy creature (goblins, wargs, imps, orcs, bats, hobgoblins, shamans, war wagons, trolls, wraiths, wyverns, rockworms, ogres, plus 10 bosses). Parts are generated as SVG by `art/src/monsters*.py` and packed into one atlas per monster; `scripts/monster_rig.gd` plays procedural walk, flap, hover, cast, hit-flash, status-tint and death animations. Review shots live in `qa/art-review/`.
 
 Not built yet (from the GDD): tower loadout limit, research tree, hero abilities, conveyor belts, Veteran and Endless modes.
 
@@ -27,14 +30,17 @@ Not built yet (from the GDD): tower loadout limit, research tree, hero abilities
 | `game/data/towers.json` | All tower stats per level/branch. Balance here, no code changes needed |
 | `game/data/enemies.json` | Enemy stats |
 | `game/data/levels/*.json` | Generated levels: paths, air paths, pads, modifiers and waves |
-| `game/tools/gen_levels.py` | Level generator (layouts, pads, waves, difficulty curve) |
+| `game/tools/gen_levels.py` | Level generator (layouts, pads, waves, difficulty curve). Bake the maps again after it changes a road |
 | `game/tools/balance.py` | Bot playtests every level and tunes difficulty (`tools/tuning.json`) |
-| `game/scripts/game.gd` | Level runner: waves, economy, building, input, map drawing |
-| `game/scripts/tower.gd`, `enemy.gd`, `projectile.gd`, `fx.gd` | Gameplay objects |
-| `game/scripts/hud.gd`, `menu.gd` | In-level UI and world map |
+| `game/scripts/game.gd` | Level runner: waves, economy, building, input, nuke, puddles |
+| `game/scripts/tower.gd`, `enemy.gd`, `projectile.gd`, `nuke.gd`, `fx.gd` | Gameplay objects |
+| `game/scripts/tower_rig.gd`, `monster_rig.gd`, `monster_corpse.gd` | Animated rigs of towers and monsters, death animations |
+| `game/scripts/comic.gd` | Shared comic look: palette, sprites, panels, lettering |
+| `game/scripts/hud.gd`, `nuke_button.gd`, `menu.gd` | In-level UI and world map |
+| `game/scripts/screen_fx.gd`, `ambience.gd` | Vignette, nuke flash, weather of each world |
 | `game/scripts/bot.gd` | Headless test player |
-| `game/scripts/monster_rig.gd`, `monster_corpse.gd` | Monster rigs (atlas + json from `art/monsters`) and death animation |
-| `game/scenes/art_preview.tscn` | Art review scene: `-- --view=towers\|enemies\|states\|duel --shot=out.png` |
+| `game/scripts/showcase.gd` | Staged battles for screenshots and art checks |
+| `art/src/` | Generators of all art |
 
 ## Running
 
@@ -52,18 +58,15 @@ Regenerate levels and rebalance everything:
 cd game && python3 tools/gen_levels.py && GODOT=/path/to/godot python3 tools/balance.py 8
 ```
 
-Note for Android export (step 4): JSON files are not resources, so the export preset must include `*.json` in "Filters to export non-resource files".
-
-![World map](docs/screenshots/world_map.png)
-![Neon Foundry](docs/screenshots/w4_neon_foundry_upgrade.png)
-
-Art review screenshots (needs a display, e.g. `xvfb-run`):
+Staged battle with screenshots (needs a display, e.g. `xvfb-run`); all options are listed at the top of `scripts/showcase.gd`:
 
 ```
-cd game && godot --rendering-driver opengl3 --resolution 1300x1000 res://scenes/art_preview.tscn -- --view=enemies --shot=/tmp/enemies.png
+cd game && godot --rendering-driver opengl3 --fixed-fps 30 res://scenes/main.tscn -- --level=level_05 --showcase --towers=silo:4b@3,venom:5b@5 --enemies=brute*8 --nuke_at=4 --shot_times=4,5,6 --quit_at=8 --shots=/tmp/shots
 ```
 
-![Monsters](qa/art-review/monsters_sheet.png)
+![Upgrades](docs/screenshots/upgrade.png)
+![Acid](docs/screenshots/acid.png)
+![World map](docs/screenshots/menu.png)
 
 ## Download
 

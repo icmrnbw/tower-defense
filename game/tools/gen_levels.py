@@ -19,20 +19,15 @@ CELL = 64
 COLS, ROW_MIN, ROW_MAX = 20, 2, 10
 
 WORLDS = [
-    {"name": "Verdant Vale", "accent": "#9be37a", "menu_color": "#2c4a2a",
-     "theme": {"grass": "#4a8a3f", "grass_alt": "#447f3a", "path": "#d9b77a", "path_edge": "#9c7a45", "pad": "#b9b0a2", "pad_edge": "#4f4940", "rock": "#99948c"},
-     "names": ["First Steps", "Quick Feet", "Winding Brook", "Swarm Meadow", "Beetle Hollow", "Twin Trails", "Wings Over Vale", "Two Gates", "Crossroads", "Thornback's Lair"]},
-    {"name": "Scorched Dunes", "accent": "#ffcf6a", "menu_color": "#4a3420",
-     "theme": {"grass": "#d8b06a", "grass_alt": "#cfa660", "path": "#b98b52", "path_edge": "#8a5f33", "pad": "#c9b79a", "pad_edge": "#6b5236", "rock": "#b07a4a"},
-     "names": ["Long Caravan", "Ember Road", "Mirage Fork", "Oasis Gate", "Sandwyrm Pit", "Sky Raiders", "Split Dunes", "Narrow Pass", "Temple Steps", "Colossus Court"]},
-    {"name": "Frostpeak", "accent": "#a8e8ff", "menu_color": "#22344a",
-     "theme": {"grass": "#dfeef8", "grass_alt": "#d3e6f3", "path": "#9fb8cc", "path_edge": "#6f8aa3", "pad": "#c5d2de", "pad_edge": "#4c5d70", "rock": "#8fa7bf"},
+    {"name": "Dead Vale", "accent": "#9fb84a",
+     "names": ["Bad Harvest", "Wolf Hour", "Black Brook", "Imp Meadow", "Scarab Hollow", "Twin Graves", "Wings Over the Vale", "Two Gates", "Gallows Cross", "Thornback's Lair"]},
+    {"name": "Bone Dunes", "accent": "#e0a24a",
+     "names": ["Last Caravan", "Ember Road", "Mirage Fork", "Dry Oasis", "Sandwyrm Pit", "Vulture Sky", "Split Dunes", "Narrow Pass", "Temple Steps", "Colossus Court"]},
+    {"name": "Frozen Graves", "accent": "#8fd0ea",
      "names": ["Thin Ice", "Cold Fork", "Glacier Cross", "Whiteout", "Wraith Hollow", "Three Rivers", "Iron Skies", "Frozen Cross", "Avalanche", "Titan's Throne"]},
-    {"name": "Neon Foundry", "accent": "#ff5ad8", "menu_color": "#1a1424",
-     "theme": {"grass": "#2b2f3a", "grass_alt": "#262a34", "path": "#4a4f5e", "path_edge": "#1a1d24", "pad": "#6b7080", "pad_edge": "#22252e", "rock": "#555a66"},
-     "names": ["Power Up", "Assembly Line", "Deep Shaft", "Node Wars", "Overclock", "Parallel Lines", "Gunship Bay", "Warden Hall", "Short Circuit", "The Dreadnought"]},
-    {"name": "Void Rift", "accent": "#c89bff", "menu_color": "#120a1e",
-     "theme": {"grass": "#2a1840", "grass_alt": "#24143a", "path": "#6a4a8a", "path_edge": "#3a2550", "pad": "#8a78a8", "pad_edge": "#2a1a40", "rock": "#5a4a7a"},
+    {"name": "Black Foundry", "accent": "#ff7a3a",
+     "names": ["Power Up", "Assembly Line", "Deep Shaft", "Node Wars", "Overclock", "Parallel Lines", "Wyvern Bay", "Warden Hall", "Short Circuit", "The Iron Dragon"]},
+    {"name": "Void Rift", "accent": "#b47aff",
      "names": ["Rift Walk", "Loop Back", "Phantom Choir", "Storm of Wings", "Stalker's Edge", "Escort Duty", "Four Gates", "Last Pads", "The Gauntlet", "The Void Sovereign"]},
 ]
 
@@ -406,7 +401,7 @@ def main():
     if os.path.exists(tuning_path):
         overrides = json.load(open(tuning_path))
     os.makedirs(OUT, exist_ok=True)
-    index = {"worlds": [{k: w[k] for k in ("name", "accent", "menu_color")} for w in WORLDS], "levels": []}
+    index = {"worlds": [{k: w[k] for k in ("name", "accent")} for w in WORLDS], "levels": []}
     for n in range(1, 51):
         rng = random.Random(1000 + n)
         world = (n - 1) // 10 + 1
@@ -452,7 +447,6 @@ def main():
             "gold_mult": round(base_hp ** TUNING["gold_exponent"], 3),
             "start_gold": TUNING["gold_base"] + TUNING["gold_per_level"] * (n - 1),
             "lives": 20,
-            "theme": wd["theme"],
             "paths": paths_px,
             "air_paths": air_paths(rng, 2 if n >= 20 else 1, paths_px),
             "pads": pad_list,
@@ -461,7 +455,10 @@ def main():
         }
         with open(os.path.join(OUT, level_id + ".json"), "w") as f:
             json.dump(level, f, separators=(",", ":"))
-        index["levels"].append({"id": level_id, "name": level["name"], "number": n, "world": world})
+        entry = {"id": level_id, "name": level["name"], "number": n, "world": world}
+        if n in BOSSES:
+            entry["boss"] = BOSSES[n]
+        index["levels"].append(entry)
     with open(os.path.join(OUT, "index.json"), "w") as f:
         json.dump(index, f, indent=1)
     print("wrote 50 levels")

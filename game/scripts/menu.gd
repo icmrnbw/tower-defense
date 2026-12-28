@@ -1,63 +1,80 @@
 extends Control
-## World map: pick a world, then a level. Levels unlock by clearing the previous one.
+## World map as a comic page: every level is a panel, every world an issue cover to flip to.
+## Levels unlock by clearing the previous one.
 
-const GOLD := Color(1.0, 0.85, 0.25)
+const PANEL := Vector2(224, 194)
+const GAP := Vector2(22, 24)
+const COLS := 5
 
 var world_index := 0
-var world_box: HBoxContainer
-var level_grid: GridContainer
-var world_title: Label
-var info: Label
-var background: ColorRect
+var tabs: HBoxContainer
+var page: Control
+var stars_label: Label
+var cover: TextureRect
+var _t := 0.0
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	theme = _make_theme()
-	background = ColorRect.new()
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(background)
+	theme = Comic.theme()
+	cover = TextureRect.new()
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	cover.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	cover.modulate = Color(0.34, 0.32, 0.36)
+	add_child(cover)
+	add_child(ScreenFx.new())
 
-	var col := VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_FULL_RECT)
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	col.add_theme_constant_override("separation", 18)
-	add_child(col)
+	var layer := CanvasLayer.new()
+	layer.layer = 1
+	add_child(layer)
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.theme = theme
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
 
-	var title := Label.new()
-	title.text = "BASTION LANES"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 56)
-	title.add_theme_color_override("font_color", GOLD)
-	title.add_theme_constant_override("outline_size", 12)
-	col.add_child(title)
+	var logo := Comic.image(Comic.tex("res://art/ui/logo.png"), 0)
+	logo.custom_minimum_size = Vector2(440, 176)
+	logo.position = Vector2(12, 2)
+	logo.size = logo.custom_minimum_size
+	root.add_child(logo)
 
-	info = Label.new()
-	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	col.add_child(info)
+	var tag := PanelContainer.new()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_theme_stylebox_override("panel", Comic.box("panel", Vector2(12, 5)))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	tag.add_child(row)
+	row.add_child(Comic.image(Comic.icon("star"), 38))
+	stars_label = Comic.label("", 30, Comic.GOLD, true)
+	row.add_child(stars_label)
+	root.add_child(tag)
+	tag.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 14)
+	tag.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 
-	world_box = HBoxContainer.new()
-	world_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	world_box.add_theme_constant_override("separation", 10)
-	col.add_child(world_box)
+	tabs = HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 18)
+	root.add_child(tabs)
+	tabs.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
+	tabs.offset_top = 184
+	tabs.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
-	world_title = Label.new()
-	world_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	world_title.add_theme_font_size_override("font_size", 30)
-	col.add_child(world_title)
-
-	var center := CenterContainer.new()
-	col.add_child(center)
-	level_grid = GridContainer.new()
-	level_grid.columns = 5
-	level_grid.add_theme_constant_override("h_separation", 12)
-	level_grid.add_theme_constant_override("v_separation", 12)
-	center.add_child(level_grid)
+	page = Control.new()
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.custom_minimum_size = Vector2(PANEL.x * COLS + GAP.x * (COLS - 1), PANEL.y * 2 + GAP.y)
+	root.add_child(page)
+	page.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE)
+	page.offset_top = 268
+	page.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 	# open on the world of the furthest unlocked level
 	for i in Data.levels.size():
 		if Data.is_unlocked(i):
 			world_index = int(Data.levels[i]["world"]) - 1
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--world="):
+			world_index = int(arg.get_slice("=", 1)) - 1
 	_refresh()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
@@ -66,72 +83,130 @@ func _ready() -> void:
 
 ## Screenshot mode for docs: `-- --shots=DIR` saves the world map and quits.
 func _screenshot(dir: String) -> void:
-	await get_tree().create_timer(1.0).timeout
-	get_viewport().get_texture().get_image().save_png(dir.path_join("menu.png"))
+	await get_tree().create_timer(1.4).timeout
+	get_viewport().get_texture().get_image().save_png(dir.path_join("menu_%d.png" % (world_index + 1)))
 	get_tree().quit()
 
 
-func _make_theme() -> Theme:
-	var t := Theme.new()
-	t.default_font_size = 22
-	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var b := StyleBoxFlat.new()
-		b.set_corner_radius_all(12)
-		b.set_content_margin_all(10)
-		b.border_color = Color(0.11, 0.09, 0.14)
-		b.set_border_width_all(3)
-		match st:
-			"normal": b.bg_color = Color(0.26, 0.24, 0.36)
-			"hover": b.bg_color = Color(0.34, 0.31, 0.46)
-			"pressed": b.bg_color = Color(0.45, 0.38, 0.2)
-			"disabled": b.bg_color = Color(0.16, 0.15, 0.2, 0.8)
-			"focus":
-				b.draw_center = false
-				b.border_color = Color(1, 1, 1, 0.0)
-		t.set_stylebox(st, "Button", b)
-	t.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.3))
-	t.set_color("font_outline_color", "Label", Color(0.1, 0.08, 0.12))
-	t.set_constant("outline_size", "Label", 6)
-	return t
-
-
 func _refresh() -> void:
-	var w: Dictionary = Data.worlds[world_index]
-	background.color = Color(w.get("menu_color", "#24303a"))
-	info.text = "Stars: %d / %d" % [Data.total_stars(), Data.levels.size() * 3]
-	for c in world_box.get_children():
+	stars_label.text = "%d / %d" % [Data.total_stars(), Data.levels.size() * 3]
+	cover.texture = load("res://art/maps/level_%02d.webp" % (world_index * 10 + 10))
+	for c in tabs.get_children():
 		c.queue_free()
 	for i in Data.worlds.size():
 		var b := Button.new()
 		b.text = "%d. %s" % [i + 1, Data.worlds[i]["name"]]
-		b.custom_minimum_size = Vector2(190, 56)
-		b.add_theme_font_size_override("font_size", 18)
+		b.custom_minimum_size = Vector2(206, 54)
 		b.disabled = not Data.is_unlocked(i * 10)
+		if b.disabled:
+			b.icon = Comic.icon("lock")
+			b.expand_icon = true
+			b.add_theme_constant_override("icon_max_width", 24)
 		if i == world_index:
-			b.add_theme_color_override("font_color", GOLD)
+			Comic.style_button(b, "btn_hot")
 		b.pressed.connect(func():
 			world_index = i
 			_refresh())
-		world_box.add_child(b)
-	world_title.text = w["name"]
-	world_title.add_theme_color_override("font_color", Color(w.get("accent", "#ffffff")))
-	for c in level_grid.get_children():
+		tabs.add_child(b)
+	for c in page.get_children():
+		page.remove_child(c)
 		c.queue_free()
 	for i in Data.levels.size():
-		var entry: Dictionary = Data.levels[i]
-		if int(entry["world"]) != world_index + 1:
+		if int(Data.levels[i]["world"]) != world_index + 1:
 			continue
-		var b := Button.new()
-		var s := Data.stars(entry["id"])
-		var unlocked := Data.is_unlocked(i)
-		var boss := int(entry["number"]) % 5 == 0
-		b.text = "%d%s\n%s" % [entry["number"], "  BOSS" if boss else "", ("*".repeat(s) + "-".repeat(3 - s)) if unlocked else "locked"]
-		b.custom_minimum_size = Vector2(150, 90)
-		b.disabled = not unlocked
+		var k := i % 10
+		var p := LevelPanel.new()
+		p.setup(i)
+		p.position = Vector2(k % COLS, k / COLS) * (PANEL + GAP)
+		p.size = PANEL
+		p.pivot_offset = PANEL * 0.5
+		p.chosen.connect(_open_level)
+		page.add_child(p)
+		p.scale = Vector2.ZERO
+		var tw := p.create_tween()
+		tw.tween_interval(0.03 * k)
+		tw.tween_property(p, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _open_level(id: String) -> void:
+	Data.current_level = id
+	get_tree().change_scene_to_file("res://scenes/main.tscn")
+
+
+## One panel of the page: a slanted ink frame around a picture of the battlefield.
+class LevelPanel extends Control:
+	signal chosen(id: String)
+
+	var entry: Dictionary
+	var picture: Texture2D
+	var boss: Texture2D
+	var open := false
+	var stars := 0
+	var next := false
+	var quad := PackedVector2Array()
+	var _t := 0.0
+
+	func setup(i: int) -> void:
+		entry = Data.levels[i]
+		open = Data.is_unlocked(i)
+		stars = Data.stars(entry["id"])
+		next = open and stars == 0
+		picture = Comic.tex("res://art/maps/thumbs/%s.webp" % entry["id"])
+		if entry.has("boss"):
+			boss = Comic.tex("res://art/portraits/%s.png" % Data.enemies[entry["boss"]]["art"])
+		# hand-cut corners: every panel leans a little differently
+		var rng := RandomNumberGenerator.new()
+		rng.seed = i * 31 + 5
+		var w := PANEL.x
+		var h := PANEL.y
+		for c in [Vector2(0, 0), Vector2(w, 0), Vector2(w, h), Vector2(0, h)]:
+			quad.append(c + Vector2(rng.randf_range(-4, 4), rng.randf_range(-5, 5)))
+
+	func _process(delta: float) -> void:
+		_t += delta
+		if next:
+			queue_redraw()
+
+	func _gui_input(event: InputEvent) -> void:
+		if open and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			scale = Vector2(0.95, 0.95) if event.pressed else Vector2.ONE
+			if not event.pressed and Rect2(Vector2.ZERO, size).has_point(event.position):
+				chosen.emit(entry["id"])
+
+	func _grown(by: float) -> PackedVector2Array:
+		var mid := size * 0.5
+		var out := PackedVector2Array()
+		for q in quad:
+			out.append(q + Vector2(signf(q.x - mid.x), signf(q.y - mid.y)) * by)
+		return out
+
+	func _draw() -> void:
+		var frame := Comic.PAPER if open else Color("5b5560")
+		if next:
+			frame = Comic.PAPER.lerp(Comic.NUKE, 0.5 + 0.5 * sin(_t * 5.0))
+		draw_colored_polygon(Transform2D(0.0, Vector2(6, 8)) * _grown(6.0), Color(Comic.INK, 0.8))
+		draw_colored_polygon(_grown(7.0), Comic.INK)
+		draw_colored_polygon(_grown(4.0), frame)
+		draw_colored_polygon(_grown(0.5), Comic.INK)
+		var uv := PackedVector2Array([Vector2(0.03, 0.05), Vector2(0.97, 0.05), Vector2(0.97, 0.95), Vector2(0.03, 0.95)])
+		var tint := Color.WHITE if open else Color(0.24, 0.22, 0.27)
+		draw_polygon(_grown(-3.0), PackedColorArray([tint, tint, tint, tint]), uv, picture)
 		if boss:
-			b.add_theme_color_override("font_color", Color(1.0, 0.55, 0.45))
-		var id: String = entry["id"]
-		b.pressed.connect(func():
-			Data.current_level = id
-			get_tree().change_scene_to_file("res://scenes/main.tscn"))
-		level_grid.add_child(b)
+			var s := size.y * 1.02
+			draw_texture_rect(boss, Rect2(size.x - s + 4.0, size.y - s, s, s), false, Color.WHITE if open else Color(0.05, 0.04, 0.06))
+		# caption box with the issue number
+		var number := str(int(entry["number"]))
+		var bw := 30.0 + 13.0 * number.length()
+		draw_colored_polygon(PackedVector2Array([Vector2(-7, -9), Vector2(bw + 4, -11), Vector2(bw + 1, 27), Vector2(-9, 29)]), Comic.INK)
+		draw_colored_polygon(PackedVector2Array([Vector2(-3, -5), Vector2(bw, -7), Vector2(bw - 3, 23), Vector2(-5, 25)]), Color("ffd75e") if open else Color("6d6672"))
+		draw_string(Comic.title_font, Vector2(0, 20), number, HORIZONTAL_ALIGNMENT_CENTER, bw - 4, 28, Comic.INK)
+		if open:
+			var font := Comic.body_font
+			var title := String(entry["name"])
+			var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+			draw_string_outline(font, Vector2(8, size.y - 9), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 8, Comic.INK)
+			draw_string(font, Vector2(8, size.y - 9), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Comic.PAPER)
+			for k in 3:
+				draw_texture_rect(Comic.icon("star" if k < stars else "star_empty"), Rect2(6 + k * 32.0, size.y - 62.0, 34, 34), false)
+		else:
+			draw_texture_rect(Comic.icon("lock"), Rect2(size * 0.5 - Vector2(27, 27), Vector2(54, 54)), false)
